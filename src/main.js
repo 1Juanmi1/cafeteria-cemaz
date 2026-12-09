@@ -1,5 +1,5 @@
 import { createParticipationCode, getCodeStatus, getServiceStatus, normalizeLunch, statusMessage, validateOpinion } from './app.js';
-import { addDoc, collection, db, doc, getDoc, getDocs, orderBy, query, serverTimestamp, where } from './firebase.js';
+import { addDoc, collection, db, doc, getDoc, getDocs, limit, query, serverTimestamp, where } from './firebase.js';
 
 const $ = (selector) => document.querySelector(selector);
 const FALLBACK_BREAKFAST = ['Huevo revuelto', 'Frijoles', 'Plátano', 'Pan con pasta de pollo', 'Tacos con pollo', 'Atol de haba'];
@@ -26,8 +26,9 @@ async function readPublicDoc(collectionName) {
 
 async function readBreakfastProducts() {
   try {
-    const snapshot = await getDocs(query(collection(db, 'breakfastProducts'), where('active', '==', true), orderBy('name')));
-    return snapshot.empty ? FALLBACK_PRODUCTS : snapshot.docs.map((item) => item.data());
+    const snapshot = await getDocs(query(collection(db, 'breakfastProducts'), where('active', '==', true)));
+    const products = snapshot.docs.map((item) => item.data()).sort((a, b) => a.name.localeCompare(b.name));
+    return products.length ? products : FALLBACK_PRODUCTS;
   } catch (error) {
     console.warn('No se pudieron leer los productos de desayuno', error);
     return FALLBACK_PRODUCTS;
