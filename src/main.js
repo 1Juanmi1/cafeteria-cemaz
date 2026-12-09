@@ -1,33 +1,53 @@
 import { createParticipationCode, getCodeStatus, getServiceStatus, normalizeLunch, statusMessage, validateOpinion } from './app.js';
+import { addDoc, collection, db, doc, getDoc, getDocs, orderBy, query, serverTimestamp, where } from './firebase.js';
 
 const $ = (selector) => document.querySelector(selector);
-
-const BREAKFAST_GROUPS = [
-  { title: 'Desayuno típico', items: ['Huevo revuelto', 'Huevo estrellado', 'Frijoles', 'Plátano', 'Chorizo'] },
-  { title: 'Panes', items: ['Pan con pasta de pollo', 'Pan con jamón', 'Pan con frijol', 'Pan con huevo', 'Pan con chile'] },
-  { title: 'Otras opciones', items: ['Tacos con pollo', 'Tamales', 'Paches', 'Chuchitos', 'Porción de plátano', 'Atol de haba', 'Corazón de trigo', 'Incaparina', 'Arroz en leche', 'Arroz en chocolate'] }
+const FALLBACK_BREAKFAST = ['Huevo revuelto', 'Frijoles', 'Plátano', 'Pan con pasta de pollo', 'Tacos con pollo', 'Atol de haba'];
+const FALLBACK_LUNCHES = [{ name: 'Pollo al horno', special: false }, { name: 'Carne guisada especial', special: true }];
+const FALLBACK_PRODUCTS = [
+  { name: 'Huevo revuelto', category: 'Desayuno típico' }, { name: 'Huevo estrellado', category: 'Desayuno típico' },
+  { name: 'Frijoles', category: 'Desayuno típico' }, { name: 'Plátano', category: 'Desayuno típico' }, { name: 'Chorizo', category: 'Desayuno típico' },
+  { name: 'Pan con pasta de pollo', category: 'Panes' }, { name: 'Pan con jamón', category: 'Panes' }, { name: 'Pan con frijol', category: 'Panes' },
+  { name: 'Pan con huevo', category: 'Panes' }, { name: 'Pan con chile', category: 'Panes' }, { name: 'Tacos con pollo', category: 'Otras opciones' },
+  { name: 'Tamales', category: 'Otras opciones' }, { name: 'Paches', category: 'Otras opciones' }, { name: 'Chuchitos', category: 'Otras opciones' },
+  { name: 'Porción de plátano', category: 'Otras opciones' }, { name: 'Atol de haba', category: 'Otras opciones' }, { name: 'Corazón de trigo', category: 'Otras opciones' },
+  { name: 'Incaparina', category: 'Otras opciones' }, { name: 'Arroz en leche', category: 'Otras opciones' }, { name: 'Arroz en chocolate', category: 'Otras opciones' }
 ];
 
-const DEFAULT_BREAKFAST = ['Huevo revuelto', 'Frijoles', 'Plátano', 'Pan con pasta de pollo', 'Tacos con pollo', 'Atol de haba'];
-
-function readStorage(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+async function readPublicDoc(collectionName) {
+  try {
+    const snapshot = await getDoc(doc(db, collectionName, 'current'));
+    return snapshot.exists() ? snapshot.data() : null;
+  } catch (error) {
+    console.warn(`No se pudo leer ${collectionName} desde Firebase`, error);
+    return null;
+  }
 }
 
-function renderLunches() {
-  const menu = readStorage('cafeteria-lunches', [
-    { name: 'Pollo al horno', special: false },
-    { name: 'Carne guisada especial', special: true }
-  ]).map(normalizeLunch);
+async function readBreakfastProducts() {
+  try {
+    const snapshot = await getDocs(query(collection(db, 'breakfastProducts'), where('active', '==', true), orderBy('name')));
+    return snapshot.docs.map((item) => item.data());
+  } catch (error) {
+    console.warn('No se pudieron leer los productos de desayuno', error);
+    return FALLBACK_PRODUCTS;
+  }
+}
+
+function renderLunches(menu = FALLBACK_LUNCHES) {
   const grid = $('.lunch-grid');
+  const normalized = menu.slice(0, 2).map(normalizeLunch);
   if (!grid) return;
-  grid.innerHTML = menu.slice(0, 2).map((lunch, index) => `<article class="lunch-card ${index === 0 ? 'featured-lunch' : ''}">${lunch.special ? '<span class="card-tag special-label">Almuerzo especial</span>' : ''}<span class="food-emoji">${index === 0 ? '🍗' : '🥘'}</span><h3>${lunch.name || 'Almuerzo disponible'}</h3><div class="card-footer"><strong>Q${lunch.price}</strong><span>Desde las 11:30</span></div></article>`).join('');
-  const special = menu.find((lunch) => lunch.special);
+  grid.innerHTML = normalized.map((lunch, index) => `<article class="lunch-card ${index === 0 ? 'featured-lunch' : ''}">${lunch.special ? '<span class="card-tag special-label">Almuerzo especial</span>' : ''}<span class="food-emoji">${index === 0 ? '🍗' : '🥘'}</span><h3>${lunch.name || 'Almuerzo disponible'}</h3><div class="card-footer"><strong>Q${lunch.price}</strong><span>Desde las 11:30</span></div></article>`).join('');
   const notice = $('#special-notice');
-  if (notice && special) { notice.hidden = false; notice.textContent = 'Aviso especial: hoy se encuentra disponible un almuerzo especial.'; }
+  const special = normalized.find((lunch) => lunch.special);
+  if (notice) {
+    notice.hidden = !special;
+    notice.textContent = special ? 'Aviso especial: hoy se encuentra disponible un almuerzo especial.' : '';
+  }
 }
 
-function renderBreakfast() {
+function renderBreakfast(products, selectedNames) {
   const list = $('#breakfast-list');
   const status = $('#breakfast-status');
   if (!list || !status) return;
@@ -36,16 +56,26 @@ function renderBreakfast() {
     list.innerHTML = '';
     return;
   }
-  const selected = readStorage('cafeteria-breakfast', DEFAULT_BREAKFAST);
-  list.innerHTML = BREAKFAST_GROUPS.map((group) => {
-    const items = group.items.filter((item) => selected.includes(item));
-    if (!items.length) return '';
-    return `<div class="breakfast-group"><h3>${group.title}</h3><div class="breakfast-items">${items.map((item) => `<span>${item}</span>`).join('')}</div></div>`;
-  }).join('');
+  const selected = selectedNames?.length ? selectedNames : FALLBACK_BREAKFAST;
+  const groups = products.filter((product) => selected.includes(product.name)).reduce((result, product) => {
+    const category = product.category || 'Otras opciones';
+    result[category] ??= [];
+    result[category].push(product.name);
+    return result;
+  }, {});
+  list.innerHTML = Object.entries(groups).map(([title, items]) => `<div class="breakfast-group"><h3>${title}</h3><div class="breakfast-items">${items.map((item) => `<span>${item}</span>`).join('')}</div></div>`).join('');
+  status.textContent = 'Consulte las opciones disponibles para el día de hoy.';
 }
 
-renderLunches();
-renderBreakfast();
+async function loadPublicContent() {
+  const lunches = await readPublicDoc('dailyLunches');
+  const breakfast = await readPublicDoc('dailyBreakfast');
+  const products = await readBreakfastProducts();
+  renderLunches(lunches?.lunches || FALLBACK_LUNCHES);
+  renderBreakfast(products, breakfast?.selectedNames);
+}
+
+loadPublicContent();
 
 $('.menu-toggle')?.addEventListener('click', (event) => {
   const button = event.currentTarget;
@@ -53,20 +83,18 @@ $('.menu-toggle')?.addEventListener('click', (event) => {
   const isOpen = nav.classList.toggle('open');
   button.setAttribute('aria-expanded', String(isOpen));
 });
-
 document.querySelectorAll('.nav a').forEach((link) => link.addEventListener('click', () => $('.nav')?.classList.remove('open')));
 
-$('#survey-form')?.addEventListener('submit', (event) => {
+$('#survey-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const selected = document.querySelector('input[name="dish"]:checked');
   const message = $('#survey-message');
-  if (!selected) {
-    message.textContent = 'Seleccione una opción para registrar su voto.';
-    message.style.color = '#b5543e';
-    return;
-  }
-  message.textContent = `Su voto por ${selected.value} ha sido registrado.`;
-  message.style.color = '#587250';
+  if (!selected) { message.textContent = 'Seleccione una opción para registrar su voto.'; message.style.color = '#b5543e'; return; }
+  try {
+    await addDoc(collection(db, 'votes'), { option: selected.value, createdAt: serverTimestamp() });
+    message.textContent = `Su voto por ${selected.value} ha sido registrado.`;
+    message.style.color = '#587250';
+  } catch { message.textContent = 'No fue posible registrar el voto. Inténtelo nuevamente.'; message.style.color = '#b5543e'; }
 });
 
 $('#code-form')?.addEventListener('submit', (event) => {
@@ -77,22 +105,20 @@ $('#code-form')?.addEventListener('submit', (event) => {
   message.style.color = status === 'winner' ? '#d7edc9' : '#f0d6b5';
 });
 
-$('#opinion-message')?.addEventListener('input', (event) => {
-  $('#character-count').textContent = `${event.currentTarget.value.length} / 500`;
-});
+$('#opinion-message')?.addEventListener('input', (event) => { $('#character-count').textContent = `${event.currentTarget.value.length} / 500`; });
 
-$('#opinion-form')?.addEventListener('submit', (event) => {
+$('#opinion-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const result = validateOpinion({ message: $('#opinion-message').value, name: $('#opinion-name').value });
   const status = $('#opinion-message-status');
-  if (!result.valid) {
-    status.textContent = result.error;
-    status.style.color = '#b5543e';
-    return;
-  }
-  const code = createParticipationCode();
-  status.innerHTML = `Gracias por participar. Su opinión fue recibida de forma privada.<br><strong>Código de participación: ${code}</strong>`;
-  status.style.color = '#587250';
-  event.currentTarget.reset();
-  $('#character-count').textContent = '0 / 500';
+  if (!result.valid) { status.textContent = result.error; status.style.color = '#b5543e'; return; }
+  try {
+    const code = createParticipationCode();
+    await addDoc(collection(db, 'opinions'), { text: result.message, optionalName: result.name || null, participationCode: code, createdAt: serverTimestamp(), status: 'new' });
+    status.innerHTML = `Gracias por participar. Su opinión fue recibida de forma privada.<br><strong>Código de participación: ${code}</strong>`;
+    status.style.color = '#587250';
+    event.currentTarget.reset();
+    $('#character-count').textContent = '0 / 500';
+  } catch { status.textContent = 'No fue posible enviar la opinión. Inténtelo nuevamente.'; status.style.color = '#b5543e'; }
 });
+

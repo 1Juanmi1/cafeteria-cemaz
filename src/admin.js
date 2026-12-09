@@ -1,68 +1,157 @@
+import { auth, addDoc, collection, db, doc, getDocs, onAuthStateChanged, orderBy, query, serverTimestamp, setDoc, signInWithEmailAndPassword, signOut } from './firebase.js';
+
 const $ = (selector) => document.querySelector(selector);
-
-const BREAKFAST_GROUPS = [
-  { title: 'Desayuno típico', items: ['Huevo revuelto', 'Huevo estrellado', 'Frijoles', 'Plátano', 'Chorizo'] },
-  { title: 'Panes', items: ['Pan con pasta de pollo', 'Pan con jamón', 'Pan con frijol', 'Pan con huevo', 'Pan con chile'] },
-  { title: 'Otras opciones', items: ['Tacos con pollo', 'Tamales', 'Paches', 'Chuchitos', 'Porción de plátano', 'Atol de haba', 'Corazón de trigo', 'Incaparina', 'Arroz en leche', 'Arroz en chocolate'] }
+const ADMIN_UID = 'bIoQmRMp4qUzpc4Apfifq9Zocdt1';
+const DEFAULT_PRODUCTS = [
+  { name: 'Huevo revuelto', category: 'Desayuno típico' }, { name: 'Huevo estrellado', category: 'Desayuno típico' },
+  { name: 'Frijoles', category: 'Desayuno típico' }, { name: 'Plátano', category: 'Desayuno típico' }, { name: 'Chorizo', category: 'Desayuno típico' },
+  { name: 'Pan con pasta de pollo', category: 'Panes' }, { name: 'Pan con jamón', category: 'Panes' }, { name: 'Pan con frijol', category: 'Panes' },
+  { name: 'Pan con huevo', category: 'Panes' }, { name: 'Pan con chile', category: 'Panes' }, { name: 'Tacos con pollo', category: 'Otras opciones' },
+  { name: 'Tamales', category: 'Otras opciones' }, { name: 'Paches', category: 'Otras opciones' }, { name: 'Chuchitos', category: 'Otras opciones' },
+  { name: 'Porción de plátano', category: 'Otras opciones' }, { name: 'Atol de haba', category: 'Otras opciones' }, { name: 'Corazón de trigo', category: 'Otras opciones' },
+  { name: 'Incaparina', category: 'Otras opciones' }, { name: 'Arroz en leche', category: 'Otras opciones' }, { name: 'Arroz en chocolate', category: 'Otras opciones' }
 ];
+const DEFAULT_SELECTED = ['Huevo revuelto', 'Frijoles', 'Plátano', 'Pan con pasta de pollo', 'Tacos con pollo', 'Atol de haba'];
+let products = [...DEFAULT_PRODUCTS];
 
-const DEMO_CREDENTIALS = { user: 'administrador', password: 'Soyeladmindelacaf??' };
-const defaultLunches = [{ name: 'Pollo al horno', special: false }, { name: 'Carne guisada especial', special: true }];
-const defaultBreakfast = ['Huevo revuelto', 'Frijoles', 'Plátano', 'Pan con pasta de pollo', 'Tacos con pollo', 'Atol de haba'];
-
-function read(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
-function write(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
-
-function buildChecklist() {
-  $('#breakfast-form').innerHTML = BREAKFAST_GROUPS.map((group) => `<fieldset><legend>${group.title}</legend>${group.items.map((item) => `<label class="check-row"><input type="checkbox" value="${item}" /> ${item}</label>`).join('')}</fieldset>`).join('');
-  const selected = read('cafeteria-breakfast', defaultBreakfast);
-  $('#breakfast-form').querySelectorAll('input').forEach((input) => { input.checked = selected.includes(input.value); });
+function showLogin(message = '') {
+  $('#admin-login').hidden = false;
+  $('#admin-dashboard').hidden = true;
+  $('#login-message').textContent = message;
 }
 
-function loadLunches() {
-  const lunches = read('cafeteria-lunches', defaultLunches);
-  $('#lunch-one').value = lunches[0]?.name ?? '';
-  $('#lunch-two').value = lunches[1]?.name ?? '';
-  $('#lunch-two-special').checked = Boolean(lunches[1]?.special);
-}
-
-$('#login-form')?.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const user = $('#admin-user').value.trim();
-  const password = $('#admin-password').value;
-  if (user !== DEMO_CREDENTIALS.user || password !== DEMO_CREDENTIALS.password) {
-    $('#login-message').textContent = 'Las credenciales no son válidas.';
-    return;
-  }
-  sessionStorage.setItem('cafeteria-admin-demo', 'true');
+function showDashboard() {
   $('#admin-login').hidden = true;
   $('#admin-dashboard').hidden = false;
-  buildChecklist();
-  loadLunches();
+}
+
+function renderChecklist(selectedNames = DEFAULT_SELECTED) {
+  const form = $('#breakfast-form');
+  const groups = products.reduce((result, product) => {
+    result[product.category] ??= [];
+    result[product.category].push(product);
+    return result;
+  }, {});
+  form.innerHTML = Object.entries(groups).map(([category, items]) => `<fieldset><legend>${category}</legend>${items.map((item) => `<label class="check-row"><input type="checkbox" value="${item.name}" ${selectedNames.includes(item.name) ? 'checked' : ''} /> ${item.name}</label>`).join('')}</fieldset>`).join('');
+}
+
+async function loadProducts() {
+  try {
+    const snapshot = await getDocs(query(collection(db, 'breakfastProducts'), orderBy('name')));
+    if (snapshot.empty) {
+      await Promise.all(DEFAULT_PRODUCTS.map((product) => addDoc(collection(db, 'breakfastProducts'), { ...product, active: true, createdAt: serverTimestamp() })));
+      products = [...DEFAULT_PRODUCTS];
+    } else {
+      products = snapshot.docs.map((item) => ({ id: item.id, ...item.data() })).filter((item) => item.active !== false);
+    }
+  } catch (error) {
+    console.warn('No se pudo cargar el catálogo de desayunos', error);
+    products = [...DEFAULT_PRODUCTS];
+  }
+  renderChecklist();
+}
+
+async function loadCurrentData() {
+  try {
+    const [lunchSnapshot, breakfastSnapshot] = await Promise.all([
+      getDocs(query(collection(db, 'dailyLunches'), orderBy('updatedAt', 'desc'))),
+      getDocs(query(collection(db, 'dailyBreakfast'), orderBy('updatedAt', 'desc')))
+    ]);
+    const lunches = lunchSnapshot.docs[0]?.data()?.lunches;
+    const selected = breakfastSnapshot.docs[0]?.data()?.selectedNames;
+    if (lunches) {
+      $('#lunch-one').value = lunches[0]?.name || '';
+      $('#lunch-two').value = lunches[1]?.name || '';
+      $('#lunch-two-special').checked = Boolean(lunches[1]?.special);
+    }
+    renderChecklist(selected?.length ? selected : DEFAULT_SELECTED);
+  } catch (error) {
+    console.warn('No se pudieron cargar los datos publicados', error);
+    renderChecklist();
+  }
+}
+
+async function loadOpinions() {
+  const list = $('#opinions-list');
+  try {
+    const snapshot = await getDocs(query(collection(db, 'opinions'), orderBy('createdAt', 'desc')));
+    if (snapshot.empty) {
+      list.innerHTML = '<p class="private-empty">Todavía no hay opiniones recibidas.</p>';
+      return;
+    }
+    list.innerHTML = snapshot.docs.map((item) => {
+      const opinion = item.data();
+      return `<article class="opinion-item"><strong>${opinion.optionalName || 'Sin nombre'}</strong><p>${opinion.text}</p><small>Código: ${opinion.participationCode || 'No disponible'}</small></article>`;
+    }).join('');
+  } catch {
+    list.innerHTML = '<p class="private-empty">No fue posible consultar las opiniones.</p>';
+  }
+}
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { showLogin(); return; }
+  if (user.uid !== ADMIN_UID) {
+    await signOut(auth);
+    showLogin('Esta cuenta no tiene autorización administrativa.');
+    return;
+  }
+  showDashboard();
+  await loadProducts();
+  await loadCurrentData();
+  await loadOpinions();
 });
 
-$('#logout-button')?.addEventListener('click', () => {
-  sessionStorage.removeItem('cafeteria-admin-demo');
-  window.location.reload();
-});
-
-$('#lunch-form')?.addEventListener('submit', (event) => {
+$('#login-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  write('cafeteria-lunches', [
-    { name: $('#lunch-one').value.trim(), special: false },
-    { name: $('#lunch-two').value.trim(), special: $('#lunch-two-special').checked }
-  ]);
-  $('#lunch-message').textContent = 'Los almuerzos fueron preparados para publicación.';
+  $('#login-message').textContent = 'Verificando acceso...';
+  try {
+    await signInWithEmailAndPassword(auth, $('#admin-user').value.trim(), $('#admin-password').value);
+  } catch {
+    $('#login-message').textContent = 'El correo o la contraseña no son válidos.';
+  }
 });
 
-$('#publish-breakfast')?.addEventListener('click', () => {
-  const selected = [...$('#breakfast-form').querySelectorAll('input:checked')].map((input) => input.value);
-  write('cafeteria-breakfast', selected);
-  $('#breakfast-message').textContent = 'La selección de desayunos fue guardada.';
-});
+$('#logout-button')?.addEventListener('click', () => signOut(auth));
 
-$('#notice-form')?.addEventListener('submit', (event) => {
+$('#lunch-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  write('cafeteria-notice', { title: $('#notice-title').value.trim(), body: $('#notice-body').value.trim() });
-  $('#notice-message').textContent = 'El comunicado fue preparado para publicación.';
+  const lunches = [
+    { name: $('#lunch-one').value.trim(), special: false, price: 20 },
+    { name: $('#lunch-two').value.trim(), special: $('#lunch-two-special').checked, price: $('#lunch-two-special').checked ? 25 : 20 }
+  ];
+  try {
+    await setDoc(doc(db, 'dailyLunches', 'current'), { lunches, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
+    await Promise.all(lunches.map((lunch) => addDoc(collection(db, 'lunchProducts'), { ...lunch, active: true, createdAt: serverTimestamp() })));
+    $('#lunch-message').textContent = 'Los almuerzos fueron publicados y guardados.';
+  } catch { $('#lunch-message').textContent = 'No fue posible publicar los almuerzos.'; }
 });
+
+$('#breakfast-product-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const product = { name: $('#breakfast-product-name').value.trim(), category: $('#breakfast-product-category').value, active: true, createdAt: serverTimestamp() };
+  try {
+    await addDoc(collection(db, 'breakfastProducts'), product);
+    products.push(product);
+    renderChecklist();
+    event.currentTarget.reset();
+    $('#breakfast-product-message').textContent = 'El producto fue agregado al catálogo.';
+  } catch { $('#breakfast-product-message').textContent = 'No fue posible agregar el producto.'; }
+});
+
+$('#publish-breakfast')?.addEventListener('click', async () => {
+  const selectedNames = [...$('#breakfast-form input:checked')].map((input) => input.value);
+  try {
+    await setDoc(doc(db, 'dailyBreakfast', 'current'), { selectedNames, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
+    $('#breakfast-message').textContent = 'La selección de desayunos fue publicada.';
+  } catch { $('#breakfast-message').textContent = 'No fue posible publicar los desayunos.'; }
+});
+
+$('#notice-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    await addDoc(collection(db, 'communications'), { title: $('#notice-title').value.trim(), content: $('#notice-body').value.trim(), active: true, createdAt: serverTimestamp(), createdBy: auth.currentUser.uid });
+    $('#notice-message').textContent = 'El comunicado fue publicado.';
+    event.currentTarget.reset();
+  } catch { $('#notice-message').textContent = 'No fue posible publicar el comunicado.'; }
+});
+
