@@ -165,9 +165,11 @@ $('#lunch-product-form')?.addEventListener('submit', async (event) => {
 
 $('#lunch-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const firstCatalogLunch = lunchProducts.find((lunch) => lunch.name === $('#lunch-one').value);
+  const secondCatalogLunch = lunchProducts.find((lunch) => lunch.name === $('#lunch-two').value);
   const lunches = [
-    lunchProducts.find((lunch) => lunch.name === $('#lunch-one').value) || { name: $('#lunch-one').value, special: false, price: 20 },
-    { ...(lunchProducts.find((lunch) => lunch.name === $('#lunch-two').value) || { name: $('#lunch-two').value }), special: $('#lunch-two-special').checked, price: $('#lunch-two-special').checked ? 25 : 20 }
+    { name: firstCatalogLunch?.name || $('#lunch-one').value, special: Boolean(firstCatalogLunch?.special), price: firstCatalogLunch?.special ? 25 : 20 },
+    { name: secondCatalogLunch?.name || $('#lunch-two').value, special: $('#lunch-two-special').checked, price: $('#lunch-two-special').checked ? 25 : 20 }
   ];
   try {
     await setDoc(doc(db, 'dailyLunches', 'current'), { lunches, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
