@@ -27,7 +27,7 @@ async function readPublicDoc(collectionName) {
 async function readBreakfastProducts() {
   try {
     const snapshot = await getDocs(query(collection(db, 'breakfastProducts'), where('active', '==', true), orderBy('name')));
-    return snapshot.docs.map((item) => item.data());
+    return snapshot.empty ? FALLBACK_PRODUCTS : snapshot.docs.map((item) => item.data());
   } catch (error) {
     console.warn('No se pudieron leer los productos de desayuno', error);
     return FALLBACK_PRODUCTS;
