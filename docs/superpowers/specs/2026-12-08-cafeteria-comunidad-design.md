@@ -156,3 +156,16 @@ La forma exacta de autenticación y el número de administradores quedan como de
 ## Criterio de aprobación
 
 Este documento debe aprobarse antes de crear la interfaz, instalar dependencias o implementar funcionalidades.
+
+## Reglas operativas confirmadas
+
+- El servicio de almuerzos inicia a las 11:30 y no se mostrará una hora de finalización.
+- La página pública no mostrará la fecha del menú ni descripciones detalladas de sus ingredientes.
+- Cada día se publicarán dos almuerzos: el precio normal es Q20.
+- Solo se mostrará la etiqueta **Almuerzo especial** cuando corresponda; su precio es Q25.
+- No se ofrecen postres ni opciones vegetarianas.
+- Los viernes puede publicarse un aviso de almuerzo especial.
+- Los desayunos tendrán una sección independiente y el administrador seleccionará mediante checklist los productos disponibles del día.
+- Los domingos no hay servicio de cafetería; de lunes a sábado se utiliza el horario normal.
+- El acceso administrativo será una ruta separada y discreta, no un enlace visible en la página pública.
+- La autenticación de demostración es temporal; la versión publicada deberá usar autenticación real y no una contraseña expuesta en el código público.

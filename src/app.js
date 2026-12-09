@@ -35,6 +35,18 @@ export function getCodeStatus(code = '') {
   return 'pending';
 }
 
+export function normalizeLunch({ name = '', special = false }) {
+  return {
+    name: name.trim(),
+    price: special ? 25 : 20,
+    special: Boolean(special)
+  };
+}
+
+export function getServiceStatus(dayOfWeek = new Date().getDay()) {
+  return dayOfWeek === 0 ? 'closed' : 'open';
+}
+
 export function statusMessage(status) {
   return {
     winner: 'Su código ha sido seleccionado. Preséntelo en la cafetería para validar el premio.',

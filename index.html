@@ -20,6 +20,7 @@
       <button class="menu-toggle" aria-label="Abrir menú" aria-expanded="false">☰</button>
       <nav class="nav" aria-label="Navegación principal">
         <a href="#almuerzos">Almuerzos</a>
+        <a href="#desayunos">Desayunos</a>
         <a href="#encuestas">Encuestas</a>
         <a href="#novedades">Novedades</a>
         <a class="nav-code" href="#codigo">Consultar código</a>
@@ -47,12 +48,21 @@
 
       <section class="section-shell lunch-section" id="almuerzos">
         <div class="section-heading">
-          <div><p class="eyebrow">Menú del día · Martes 08 de diciembre</p><h2>Dos almuerzos disponibles</h2></div>
+          <div><p class="eyebrow">Servicio de almuerzos</p><h2>Almuerzos disponibles</h2></div>
           <span class="live-pill"><i></i> Servicio de hoy</span>
         </div>
         <div class="lunch-grid">
-          <article class="lunch-card featured-lunch"><span class="card-tag">Almuerzo normal</span><span class="food-emoji">🍗</span><h3>Pollo al horno</h3><p>Con arroz, ensalada fresca y tortillas.</p><div class="card-footer"><strong>Q20</strong><span>11:30 — 14:00</span></div></article>
-          <article class="lunch-card"><span class="card-tag">Almuerzo mejorado</span><span class="food-emoji">🥘</span><h3>Carne guisada especial</h3><p>Con puré de papa, vegetales salteados y postre.</p><div class="card-footer"><strong>Q25</strong><span>11:30 — 14:00</span></div></article>
+          <article class="lunch-card featured-lunch"><span class="food-emoji">🍗</span><h3>Pollo al horno</h3><div class="card-footer"><strong>Q20</strong><span>Desde las 11:30</span></div></article>
+          <article class="lunch-card"><span class="card-tag special-label">Almuerzo especial</span><span class="food-emoji">🥘</span><h3>Carne guisada especial</h3><div class="card-footer"><strong>Q25</strong><span>Desde las 11:30</span></div></article>
+        </div>
+        <div class="special-notice" id="special-notice" hidden></div>
+      </section>
+
+      <section class="section-shell breakfast-section" id="desayunos">
+        <div class="section-heading"><div><p class="eyebrow">Servicio de desayunos</p><h2>Desayunos disponibles</h2></div><span class="live-pill"><i></i> Selección del día</span></div>
+        <div class="breakfast-layout">
+          <div class="breakfast-intro panel"><span class="food-emoji">🍳</span><h3>Opciones disponibles</h3><p>La disponibilidad se actualiza diariamente. Solo se muestran los productos seleccionados por la cafetería.</p><div class="breakfast-note" id="breakfast-status">Consulte las opciones disponibles para el día de hoy.</div></div>
+          <div class="breakfast-list" id="breakfast-list" aria-live="polite"></div>
         </div>
       </section>
 
@@ -85,7 +95,7 @@
       <section class="section-shell updates-section" id="novedades">
         <div class="section-heading"><div><p class="eyebrow">Desde la cafetería</p><h2>Novedades y escucha</h2></div><a class="text-link" href="#novedades">Ver todo →</a></div>
         <div class="updates-grid">
-          <article class="update-card warm-card"><span class="update-icon">📣</span><small>Respuesta de la cafetería · 05 dic</small><h3>Más opciones vegetarianas</h3><p>Se están evaluando nuevas alternativas para ampliar las opciones disponibles.</p><a href="#opinion">Enviar sugerencia →</a></article>
+          <article class="update-card warm-card"><span class="update-icon">📣</span><small>Información de servicio · 05 dic</small><h3>Actualización del menú</h3><p>Consulte diariamente las opciones disponibles y los comunicados publicados por la cafetería.</p><a href="#opinion">Enviar sugerencia →</a></article>
           <article class="update-card green-card"><span class="update-icon">🌿</span><small>Comunicado · 06 dic</small><h3>Viernes de carnitas</h3><p>Este viernes estará disponible un menú especial. Consulte los detalles en la cafetería.</p><a href="#almuerzos">Consultar menú →</a></article>
           <article class="update-card dark-card"><span class="update-icon">🎁</span><small>Actividad vigente · Hasta el 12 dic</small><h3>Participación por un almuerzo</h3><p>Al finalizar la encuesta se generará un código para consultar los resultados.</p><a href="#encuestas">Participar en encuesta →</a></article>
         </div>

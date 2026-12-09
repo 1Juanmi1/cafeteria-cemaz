@@ -11,6 +11,8 @@ Primera versión visual de la comunidad digital de la cafetería.
 - Generación de código de participación.
 - Consulta de código ganador.
 - Noticias, actividades y sección “Lo que estamos escuchando”.
+- Sección de desayunos con checklist de selección diaria para administración.
+- Panel administrativo de demostración para publicar almuerzos, desayunos y comunicados.
 
 ## Ejecutar localmente
 
@@ -22,9 +24,9 @@ npm test
 
 ## Estado de esta versión
 
-Esta es una demo estática. Las opiniones, votos y códigos todavía no se guardan en una base de datos real. La siguiente etapa conectará Supabase y agregará el panel administrativo para publicar almuerzos, noticias, respuestas y gestionar premios.
+Esta es una demo estática. Las opiniones, votos y códigos todavía no se guardan en una base de datos real. El panel administrativo usa almacenamiento local únicamente para demostrar el flujo de publicación; la siguiente etapa conectará Supabase y autenticación real.
 
-El logo actual es un marcador temporal; debe reemplazarse cuando esté disponible el logo oficial.
+El logo actual es un marcador temporal; debe reemplazarse cuando esté disponible el logo oficial. La contraseña de demostración no debe utilizarse en producción.
 
 ## Publicación inicial
 

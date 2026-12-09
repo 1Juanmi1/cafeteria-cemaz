@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Acceso administrativo | La Pausa</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="admin-body">
+    <div class="demo-bar">Acceso administrativo · Versión preliminar</div>
+    <main class="admin-shell">
+      <a class="back-link" href="index.html">← Regresar al sitio público</a>
+      <section class="admin-login" id="admin-login">
+        <span class="brand-mark" aria-hidden="true">☕</span>
+        <p class="eyebrow">Área restringida</p>
+        <h1>Acceso administrativo</h1>
+        <p>Ingrese sus credenciales para gestionar la información de la cafetería.</p>
+        <form id="login-form" class="admin-form">
+          <label for="admin-user">Usuario</label><input id="admin-user" required autocomplete="username" />
+          <label for="admin-password">Contraseña</label><input id="admin-password" type="password" required autocomplete="current-password" />
+          <button class="button button-dark" type="submit">Ingresar al panel</button>
+          <p class="form-message" id="login-message" role="alert"></p>
+        </form>
+        <small class="demo-warning">Modo demostración: las credenciales todavía no protegen información real. La autenticación real se conectará posteriormente.</small>
+      </section>
+
+      <section class="admin-dashboard" id="admin-dashboard" hidden>
+        <div class="admin-heading"><div><p class="eyebrow">Panel de gestión</p><h1>Administración de la cafetería</h1><p>Actualice la información que aparecerá en el sitio público.</p></div><button class="button button-light" id="logout-button" type="button">Cerrar sesión</button></div>
+        <div class="admin-grid">
+          <section class="admin-card"><div class="admin-card-heading"><div><p class="eyebrow">Publicación diaria</p><h2>Almuerzos</h2></div><span>Desde las 11:30</span></div><form id="lunch-form" class="admin-form"><label for="lunch-one">Primer almuerzo</label><input id="lunch-one" required /><label for="lunch-two">Segundo almuerzo</label><input id="lunch-two" required /><label class="check-row"><input id="lunch-two-special" type="checkbox" /> Segundo almuerzo especial · Q25</label><button class="button button-primary" type="submit">Publicar almuerzos</button><p class="form-message" id="lunch-message" role="status"></p></form></section>
+          <section class="admin-card"><div class="admin-card-heading"><div><p class="eyebrow">Selección del día</p><h2>Desayunos</h2></div><span>Checklist</span></div><form id="breakfast-form" class="admin-form checklist"></form><button class="button button-primary" id="publish-breakfast" type="button">Publicar desayunos seleccionados</button><p class="form-message" id="breakfast-message" role="status"></p></section>
+          <section class="admin-card"><div class="admin-card-heading"><div><p class="eyebrow">Comunicación</p><h2>Comunicados</h2></div><span>Público</span></div><form id="notice-form" class="admin-form"><label for="notice-title">Título</label><input id="notice-title" placeholder="Ej. Almuerzo especial" required /><label for="notice-body">Mensaje</label><textarea id="notice-body" placeholder="Escriba el comunicado que aparecerá en el sitio público..." required></textarea><button class="button button-primary" type="submit">Publicar comunicado</button><p class="form-message" id="notice-message" role="status"></p></form></section>
+          <section class="admin-card private-card"><div class="admin-card-heading"><div><p class="eyebrow">Confidencial</p><h2>Opiniones privadas</h2></div><span>Solo administradores</span></div><p class="private-empty">La conexión con la base de datos permitirá revisar aquí las opiniones recibidas, marcarlas como atendidas y preparar respuestas generales.</p><button class="button button-light" type="button" disabled>Consultar opiniones</button></section>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="src/admin.js"></script>
+  </body>
+</html>
