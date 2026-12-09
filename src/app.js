@@ -14,7 +14,7 @@ export function validateOpinion({ message = '', name = '' }) {
   const normalizedName = name.trim();
 
   if (!normalizedMessage) {
-    return { valid: false, error: 'Cuéntanos algo antes de enviar tu opinión.' };
+    return { valid: false, error: 'Ingrese una opinión o sugerencia antes de enviarla.' };
   }
 
   if (normalizedMessage.length > 500) {
@@ -37,8 +37,8 @@ export function getCodeStatus(code = '') {
 
 export function statusMessage(status) {
   return {
-    winner: '¡Tu código aparece como ganador! Preséntalo en la cafetería.',
-    pending: 'Tu código todavía está pendiente de resultado.',
-    invalid: 'Revisa que el código tenga el formato CAF-XXXX-XXXX.'
+    winner: 'Su código ha sido seleccionado. Preséntelo en la cafetería para validar el premio.',
+    pending: 'Su código se encuentra pendiente de resultado.',
+    invalid: 'Verifique que el código tenga el formato CAF-XXXX-XXXX.'
   }[status] ?? 'No pudimos consultar tu código.';
 }

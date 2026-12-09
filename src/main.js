@@ -16,11 +16,11 @@ $('#survey-form')?.addEventListener('submit', (event) => {
   const selected = document.querySelector('input[name="dish"]:checked');
   const message = $('#survey-message');
   if (!selected) {
-    message.textContent = 'Elige una opción para registrar tu voto.';
+    message.textContent = 'Seleccione una opción para registrar su voto.';
     message.style.color = '#b5543e';
     return;
   }
-  message.textContent = `¡Listo! Registramos tu voto por ${selected.value}.`;
+  message.textContent = `Su voto por ${selected.value} ha sido registrado.`;
   message.style.color = '#587250';
 });
 
@@ -46,7 +46,7 @@ $('#opinion-form')?.addEventListener('submit', (event) => {
     return;
   }
   const code = createParticipationCode();
-  status.innerHTML = `Gracias por compartirlo. Tu opinión quedó preparada de forma privada.<br><strong>Código de participación: ${code}</strong>`;
+  status.innerHTML = `Gracias por participar. Su opinión fue recibida de forma privada.<br><strong>Código de participación: ${code}</strong>`;
   status.style.color = '#587250';
   event.currentTarget.reset();
   $('#character-count').textContent = '0 / 500';

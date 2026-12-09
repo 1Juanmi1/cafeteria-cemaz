@@ -11,7 +11,7 @@ test('creates a readable participation code with the expected format', () => {
 test('rejects an empty opinion and accepts an optional name', () => {
   assert.deepEqual(validateOpinion({ message: '', name: '' }), {
     valid: false,
-    error: 'Cuéntanos algo antes de enviar tu opinión.'
+    error: 'Ingrese una opinión o sugerencia antes de enviarla.'
   });
 
   assert.deepEqual(validateOpinion({ message: 'Más opciones vegetarianas', name: '' }), {
