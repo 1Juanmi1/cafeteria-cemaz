@@ -14,6 +14,17 @@ const DEFAULT_PRODUCTS = [
 const DEFAULT_SELECTED = ['Huevo revuelto', 'Frijoles', 'Plátano', 'Pan con pasta de pollo', 'Tacos con pollo', 'Atol de haba'];
 let products = [...DEFAULT_PRODUCTS];
 
+function firebaseMessage(error, fallback) {
+  console.error(fallback, error);
+  if (error?.code === 'permission-denied') {
+    return 'Firebase rechazó la operación. Verifique que las reglas estén publicadas y que el documento admins use el UID correcto.';
+  }
+  if (error?.code === 'failed-precondition') {
+    return 'Firebase requiere una configuración adicional. Revise la consola de Firestore.';
+  }
+  return `${fallback} (${error?.code || 'error desconocido'}).`;
+}
+
 function showLogin(message = '') {
   $('#admin-login').hidden = false;
   $('#admin-dashboard').hidden = true;
@@ -123,7 +134,7 @@ $('#lunch-form')?.addEventListener('submit', async (event) => {
     await setDoc(doc(db, 'dailyLunches', 'current'), { lunches, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
     await Promise.all(lunches.map((lunch) => addDoc(collection(db, 'lunchProducts'), { ...lunch, active: true, createdAt: serverTimestamp() })));
     $('#lunch-message').textContent = 'Los almuerzos fueron publicados y guardados.';
-  } catch { $('#lunch-message').textContent = 'No fue posible publicar los almuerzos.'; }
+  } catch (error) { $('#lunch-message').textContent = firebaseMessage(error, 'No fue posible publicar los almuerzos'); }
 });
 
 $('#breakfast-product-form')?.addEventListener('submit', async (event) => {
@@ -135,7 +146,7 @@ $('#breakfast-product-form')?.addEventListener('submit', async (event) => {
     renderChecklist();
     event.currentTarget.reset();
     $('#breakfast-product-message').textContent = 'El producto fue agregado al catálogo.';
-  } catch { $('#breakfast-product-message').textContent = 'No fue posible agregar el producto.'; }
+  } catch (error) { $('#breakfast-product-message').textContent = firebaseMessage(error, 'No fue posible agregar el producto'); }
 });
 
 $('#publish-breakfast')?.addEventListener('click', async () => {
@@ -143,7 +154,7 @@ $('#publish-breakfast')?.addEventListener('click', async () => {
   try {
     await setDoc(doc(db, 'dailyBreakfast', 'current'), { selectedNames, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
     $('#breakfast-message').textContent = 'La selección de desayunos fue publicada.';
-  } catch { $('#breakfast-message').textContent = 'No fue posible publicar los desayunos.'; }
+  } catch (error) { $('#breakfast-message').textContent = firebaseMessage(error, 'No fue posible publicar los desayunos'); }
 });
 
 $('#notice-form')?.addEventListener('submit', async (event) => {
@@ -152,6 +163,6 @@ $('#notice-form')?.addEventListener('submit', async (event) => {
     await addDoc(collection(db, 'communications'), { title: $('#notice-title').value.trim(), content: $('#notice-body').value.trim(), active: true, createdAt: serverTimestamp(), createdBy: auth.currentUser.uid });
     $('#notice-message').textContent = 'El comunicado fue publicado.';
     event.currentTarget.reset();
-  } catch { $('#notice-message').textContent = 'No fue posible publicar el comunicado.'; }
+  } catch (error) { $('#notice-message').textContent = firebaseMessage(error, 'No fue posible publicar el comunicado'); }
 });
 
