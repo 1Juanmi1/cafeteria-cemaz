@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function isAdmin() {
       return request.auth != null
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+        && request.auth.uid == 'bIoQmRMp4qUzpc4Apfifq9Zocdt1';
     }
 
     match /dailyLunches/{document} {
@@ -45,8 +45,7 @@ service cloud.firestore {
     }
 
     match /admins/{document} {
-      allow read: if isAdmin();
-      allow write: if false;
+      allow read, write: if false;
     }
   }
 }
