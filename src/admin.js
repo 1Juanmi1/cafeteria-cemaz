@@ -22,7 +22,8 @@ function firebaseMessage(error, fallback) {
   if (error?.code === 'failed-precondition') {
     return 'Firebase requiere una configuración adicional. Revise la consola de Firestore.';
   }
-  return `${fallback} (${error?.code || 'error desconocido'}).`;
+  const detail = error?.message || String(error || 'error desconocido');
+  return `${fallback}: ${detail}`;
 }
 
 function showLogin(message = '') {
