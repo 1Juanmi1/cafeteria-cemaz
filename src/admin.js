@@ -140,12 +140,13 @@ $('#lunch-form')?.addEventListener('submit', async (event) => {
 
 $('#breakfast-product-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const form = event.currentTarget;
   const product = { name: $('#breakfast-product-name').value.trim(), category: $('#breakfast-product-category').value, active: true, createdAt: serverTimestamp() };
   try {
     await addDoc(collection(db, 'breakfastProducts'), product);
     products.push(product);
     renderChecklist();
-    event.currentTarget.reset();
+    form.reset();
     $('#breakfast-product-message').textContent = 'El producto fue agregado al catálogo.';
   } catch (error) { $('#breakfast-product-message').textContent = firebaseMessage(error, 'No fue posible agregar el producto'); }
 });
@@ -160,10 +161,11 @@ $('#publish-breakfast')?.addEventListener('click', async () => {
 
 $('#notice-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const form = event.currentTarget;
   try {
     await addDoc(collection(db, 'communications'), { title: $('#notice-title').value.trim(), content: $('#notice-body').value.trim(), active: true, createdAt: serverTimestamp(), createdBy: auth.currentUser.uid });
     $('#notice-message').textContent = 'El comunicado fue publicado.';
-    event.currentTarget.reset();
+    form.reset();
   } catch (error) { $('#notice-message').textContent = firebaseMessage(error, 'No fue posible publicar el comunicado'); }
 });
 
