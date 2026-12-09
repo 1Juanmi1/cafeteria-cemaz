@@ -33,10 +33,21 @@
         </div>
         <div class="admin-grid">
           <section class="admin-card">
-            <div class="admin-card-heading"><div><p class="eyebrow">Publicación diaria</p><h2>Almuerzos</h2></div><span>Desde las 11:30</span></div>
+            <div class="admin-card-heading"><div><p class="eyebrow">Catálogo editable</p><h2>Almuerzos</h2></div><span>Guardar opciones</span></div>
+            <form id="lunch-product-form" class="admin-form product-form">
+              <label for="lunch-product-name">Nombre del almuerzo</label><input id="lunch-product-name" placeholder="Ej. Pollo guisado" required />
+              <label class="check-row"><input id="lunch-product-special" type="checkbox" /> Marcar como almuerzo especial · Q25</label>
+              <button class="button button-light" type="submit">Agregar al catálogo</button>
+              <p class="form-message" id="lunch-product-message" role="status"></p>
+            </form>
+            <div id="lunch-products-list" class="catalog-list"></div>
+          </section>
+
+          <section class="admin-card">
+            <div class="admin-card-heading"><div><p class="eyebrow">Publicación diaria</p><h2>Almuerzos de hoy</h2></div><span>Desde las 11:30</span></div>
             <form id="lunch-form" class="admin-form">
-              <label for="lunch-one">Primer almuerzo</label><input id="lunch-one" required />
-              <label for="lunch-two">Segundo almuerzo</label><input id="lunch-two" required />
+              <label for="lunch-one">Primer almuerzo</label><select id="lunch-one" required></select>
+              <label for="lunch-two">Segundo almuerzo</label><select id="lunch-two" required></select>
               <label class="check-row"><input id="lunch-two-special" type="checkbox" /> Segundo almuerzo especial · Q25</label>
               <button class="button button-primary" type="submit">Publicar almuerzos</button>
               <p class="form-message" id="lunch-message" role="status"></p>

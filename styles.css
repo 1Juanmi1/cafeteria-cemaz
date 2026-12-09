@@ -28,3 +28,6 @@ body::before {
 .opinion-item { padding: 0.9rem; border: 1px solid rgba(93, 45, 35, 0.15); border-radius: 0.7rem; background: #fffaf4; }
 .opinion-item p { margin: 0.35rem 0; }
 .opinion-item small { color: #6a665f; }
+.admin-form select { width: 100%; padding: 0.8rem 0.9rem; border: 1px solid rgba(93, 45, 35, 0.2); border-radius: 0.65rem; background: #fffaf4; color: inherit; font: inherit; }
+.catalog-list { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.85rem; }
+.catalog-chip { padding: 0.35rem 0.6rem; border-radius: 999px; background: rgba(76, 107, 77, 0.12); color: #3d573f; font-size: 0.82rem; }

@@ -34,6 +34,26 @@ async function readBreakfastProducts() {
   }
 }
 
+function escapeHtml(value = '') {
+  return String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character]));
+}
+
+async function readCommunications() {
+  try {
+    const snapshot = await getDocs(query(collection(db, 'communications'), where('active', '==', true), limit(10)));
+    return snapshot.docs.map((item) => item.data()).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  } catch (error) {
+    console.warn('No se pudieron leer los comunicados', error);
+    return [];
+  }
+}
+
+function renderCommunications(items) {
+  const grid = $('.updates-grid');
+  if (!grid || !items.length) return;
+  grid.innerHTML = items.slice(0, 3).map((item, index) => `<article class="update-card ${index % 2 ? 'green-card' : 'warm-card'}"><span class="update-icon">${index % 2 ? '✦' : '📣'}</span><small>Comunicado de la cafetería</small><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.content)}</p><a href="#opinion">Enviar sugerencia →</a></article>`).join('');
+}
+
 function renderLunches(menu = FALLBACK_LUNCHES) {
   const grid = $('.lunch-grid');
   const normalized = menu.slice(0, 2).map(normalizeLunch);
@@ -71,8 +91,10 @@ async function loadPublicContent() {
   const lunches = await readPublicDoc('dailyLunches');
   const breakfast = await readPublicDoc('dailyBreakfast');
   const products = await readBreakfastProducts();
+  const communications = await readCommunications();
   renderLunches(lunches?.lunches || FALLBACK_LUNCHES);
   renderBreakfast(products, breakfast?.selectedNames);
+  renderCommunications(communications);
 }
 
 loadPublicContent();

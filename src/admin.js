@@ -13,6 +13,10 @@ const DEFAULT_PRODUCTS = [
 ];
 const DEFAULT_SELECTED = ['Huevo revuelto', 'Frijoles', 'Plátano', 'Pan con pasta de pollo', 'Tacos con pollo', 'Atol de haba'];
 let products = [...DEFAULT_PRODUCTS];
+let lunchProducts = [
+  { name: 'Pollo al horno', special: false, price: 20 },
+  { name: 'Carne guisada especial', special: true, price: 25 }
+];
 
 function firebaseMessage(error, fallback) {
   console.error(fallback, error);
@@ -47,6 +51,26 @@ function renderChecklist(selectedNames = DEFAULT_SELECTED) {
   form.innerHTML = Object.entries(groups).map(([category, items]) => `<fieldset><legend>${category}</legend>${items.map((item) => `<label class="check-row"><input type="checkbox" value="${item.name}" ${selectedNames.includes(item.name) ? 'checked' : ''} /> ${item.name}</label>`).join('')}</fieldset>`).join('');
 }
 
+function renderLunchCatalog(selectedNames = []) {
+  const options = lunchProducts.map((lunch) => `<option value="${lunch.name}">${lunch.name}${lunch.special ? ' · Especial · Q25' : ' · Q20'}</option>`).join('');
+  $('#lunch-one').innerHTML = options;
+  $('#lunch-two').innerHTML = options;
+  if (selectedNames[0]) $('#lunch-one').value = selectedNames[0];
+  if (selectedNames[1]) $('#lunch-two').value = selectedNames[1];
+  const list = $('#lunch-products-list');
+  if (list) list.innerHTML = lunchProducts.map((lunch) => `<span class="catalog-chip">${lunch.name}${lunch.special ? ' · Q25' : ' · Q20'}</span>`).join('');
+}
+
+async function loadLunchProducts() {
+  try {
+    const snapshot = await getDocs(query(collection(db, 'lunchProducts'), orderBy('name')));
+    if (!snapshot.empty) lunchProducts = snapshot.docs.map((item) => ({ id: item.id, ...item.data() })).filter((item) => item.active !== false);
+  } catch (error) {
+    console.warn('No se pudo cargar el catálogo de almuerzos', error);
+  }
+  renderLunchCatalog();
+}
+
 async function loadProducts() {
   try {
     const snapshot = await getDocs(query(collection(db, 'breakfastProducts'), orderBy('name')));
@@ -72,8 +96,7 @@ async function loadCurrentData() {
     const lunches = lunchSnapshot.docs[0]?.data()?.lunches;
     const selected = breakfastSnapshot.docs[0]?.data()?.selectedNames;
     if (lunches) {
-      $('#lunch-one').value = lunches[0]?.name || '';
-      $('#lunch-two').value = lunches[1]?.name || '';
+      renderLunchCatalog(lunches.map((lunch) => lunch.name));
       $('#lunch-two-special').checked = Boolean(lunches[1]?.special);
     }
     renderChecklist(selected?.length ? selected : DEFAULT_SELECTED);
@@ -109,6 +132,7 @@ onAuthStateChanged(auth, async (user) => {
   }
   showDashboard();
   await loadProducts();
+  await loadLunchProducts();
   await loadCurrentData();
   await loadOpinions();
 });
@@ -125,11 +149,25 @@ $('#login-form')?.addEventListener('submit', async (event) => {
 
 $('#logout-button')?.addEventListener('click', () => signOut(auth));
 
+$('#lunch-product-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const special = $('#lunch-product-special').checked;
+  const product = { name: $('#lunch-product-name').value.trim(), special, price: special ? 25 : 20, active: true, createdAt: serverTimestamp() };
+  try {
+    await addDoc(collection(db, 'lunchProducts'), product);
+    lunchProducts.push(product);
+    renderLunchCatalog();
+    form.reset();
+    $('#lunch-product-message').textContent = 'El almuerzo fue agregado al catálogo.';
+  } catch (error) { $('#lunch-product-message').textContent = firebaseMessage(error, 'No fue posible agregar el almuerzo'); }
+});
+
 $('#lunch-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const lunches = [
-    { name: $('#lunch-one').value.trim(), special: false, price: 20 },
-    { name: $('#lunch-two').value.trim(), special: $('#lunch-two-special').checked, price: $('#lunch-two-special').checked ? 25 : 20 }
+    lunchProducts.find((lunch) => lunch.name === $('#lunch-one').value) || { name: $('#lunch-one').value, special: false, price: 20 },
+    { ...(lunchProducts.find((lunch) => lunch.name === $('#lunch-two').value) || { name: $('#lunch-two').value }), special: $('#lunch-two-special').checked, price: $('#lunch-two-special').checked ? 25 : 20 }
   ];
   try {
     await setDoc(doc(db, 'dailyLunches', 'current'), { lunches, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
