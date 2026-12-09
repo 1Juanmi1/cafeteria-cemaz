@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f1e8" />
+    <title>La Pausa | Cafetería Cemaz</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="demo-bar">Primera versión · Demo visual · Las respuestas todavía no se guardan en un servidor</div>
+    <header class="site-header" id="inicio">
+      <a class="brand" href="#inicio" aria-label="La Pausa, inicio">
+        <span class="brand-mark" aria-hidden="true">☕</span>
+        <span><strong>La Pausa</strong><small>Cafetería Cemaz</small></span>
+      </a>
+      <button class="menu-toggle" aria-label="Abrir menú" aria-expanded="false">☰</button>
+      <nav class="nav" aria-label="Navegación principal">
+        <a href="#almuerzos">Almuerzos</a>
+        <a href="#encuestas">Encuestas</a>
+        <a href="#novedades">Novedades</a>
+        <a class="nav-code" href="#codigo">Consultar código</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero section-shell">
+        <div class="hero-copy">
+          <p class="eyebrow">Un espacio para hacer una pausa</p>
+          <h1>Tu opinión también se sirve en la mesa.</h1>
+          <p class="hero-text">Cuéntanos qué te gusta, qué cambiarías y qué te gustaría encontrar en la cafetería.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#opinion">Compartir opinión <span>↗</span></a>
+            <a class="text-link" href="#encuestas">Ver encuesta activa →</a>
+          </div>
+        </div>
+        <div class="hero-art" aria-label="Ilustración decorativa de una taza de café">
+          <span class="sun-shape"></span>
+          <span class="steam steam-one"></span><span class="steam steam-two"></span>
+          <div class="cup">☕</div>
+          <span class="hero-note">Hoy se antoja<br /><strong>algo rico</strong></span>
+        </div>
+      </section>
+
+      <section class="section-shell lunch-section" id="almuerzos">
+        <div class="section-heading">
+          <div><p class="eyebrow">Menú del día · Martes 08 de diciembre</p><h2>Almuerzos de hoy</h2></div>
+          <span class="live-pill"><i></i> Disponible hoy</span>
+        </div>
+        <div class="lunch-grid">
+          <article class="lunch-card featured-lunch"><span class="card-tag">Favorito del día</span><span class="food-emoji">🍗</span><h3>Pollo al horno</h3><p>Con arroz, ensalada fresca y tortillas.</p><div class="card-footer"><strong>Q35</strong><span>11:30 — 14:00</span></div></article>
+          <article class="lunch-card"><span class="food-emoji">🥘</span><h3>Carne guisada</h3><p>Con puré de papa y vegetales salteados.</p><div class="card-footer"><strong>Q38</strong><span>11:30 — 14:00</span></div></article>
+          <article class="lunch-card"><span class="food-emoji">🥗</span><h3>Opción vegetariana</h3><p>Pasta cremosa con vegetales de temporada.</p><div class="card-footer"><strong>Q32</strong><span>11:30 — 14:00</span></div></article>
+        </div>
+      </section>
+
+      <section class="section-shell split-section" id="encuestas">
+        <div class="survey-panel panel">
+          <div class="panel-top"><span class="icon-bubble">✦</span><span class="eyebrow">Encuesta rápida</span></div>
+          <h2>¿Qué debería volver al menú?</h2>
+          <p>Vota por tu plato favorito. Tu respuesta nos ayuda a planear los próximos almuerzos.</p>
+          <form id="survey-form" class="survey-options">
+            <label><input type="radio" name="dish" value="Pepián de pollo" /> <span>Pepián de pollo</span><b>♡</b></label>
+            <label><input type="radio" name="dish" value="Tostadas de carne" /> <span>Tostadas de carne</span><b>♡</b></label>
+            <label><input type="radio" name="dish" value="Lasagna casera" /> <span>Lasagna casera</span><b>♡</b></label>
+            <button class="button button-dark" type="submit">Enviar mi voto <span>→</span></button>
+            <p class="form-message" id="survey-message" role="status"></p>
+          </form>
+        </div>
+        <aside class="prize-panel panel" id="codigo">
+          <span class="eyebrow">¿Participaste en un premio?</span><h2>Revisa tu código</h2>
+          <p>Consulta aquí si tu código fue seleccionado. No necesitas registrarte.</p>
+          <form id="code-form" class="code-form"><label for="code-input">Código de participación</label><div class="input-row"><input id="code-input" placeholder="CAF-XXXX-XXXX" autocomplete="off" /><button class="button button-light" type="submit">Consultar</button></div><p class="form-message" id="code-message" role="status"></p></form>
+          <div class="ticket-decoration">✦　✦　✦</div>
+        </aside>
+      </section>
+
+      <section class="section-shell opinion-section" id="opinion">
+        <div class="opinion-copy"><p class="eyebrow">Te escuchamos</p><h2>Lo que pasa en la cafetería también lo construimos juntos.</h2><p>Tu opinión es privada y solo la verá el equipo de la cafetería. El nombre es completamente opcional.</p><div class="privacy-note">🔒 <span>Tu opinión no se publica ni se comparte con otros colaboradores.</span></div></div>
+        <form class="opinion-form" id="opinion-form"><label for="opinion-message">¿Qué nos quieres contar?</label><textarea id="opinion-message" maxlength="500" placeholder="Una recomendación, una idea o algo que te gustó..."></textarea><div class="form-meta"><label for="opinion-name">Tu nombre <small>(opcional)</small></label><span id="character-count">0 / 500</span></div><input id="opinion-name" placeholder="Puedes dejarlo en blanco" /><button class="button button-primary" type="submit">Enviar opinión <span>↗</span></button><p class="form-message" id="opinion-message-status" role="status"></p></form>
+      </section>
+
+      <section class="section-shell updates-section" id="novedades">
+        <div class="section-heading"><div><p class="eyebrow">Desde la cafetería</p><h2>Novedades y escucha</h2></div><a class="text-link" href="#novedades">Ver todo →</a></div>
+        <div class="updates-grid">
+          <article class="update-card warm-card"><span class="update-icon">📣</span><small>Lo que estamos escuchando · 05 dic</small><h3>Nos pidieron más opciones vegetarianas</h3><p>Estamos probando nuevas recetas para que haya una opción rica para todos.</p><a href="#opinion">Cuéntanos más →</a></article>
+          <article class="update-card green-card"><span class="update-icon">🌿</span><small>Actividad de la semana · 06 dic</small><h3>Viernes de carnitas</h3><p>Este viernes tendremos un menú especial para cerrar la semana con buen sabor.</p><a href="#almuerzos">Ver detalles →</a></article>
+          <article class="update-card dark-card"><span class="update-icon">🎁</span><small>Premio activo · Hasta el 12 dic</small><h3>Vota y participa por un almuerzo</h3><p>Tu código aparece al terminar la encuesta. Guárdalo para consultarlo después.</p><a href="#encuestas">Participar →</a></article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer"><div><a class="brand" href="#inicio"><span class="brand-mark" aria-hidden="true">☕</span><span><strong>La Pausa</strong><small>Cafetería Cemaz</small></span></a><p>Un espacio para compartir, comer rico y ser escuchados.</p></div><span class="footer-note">Logo oficial pendiente de integrar</span></footer>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
