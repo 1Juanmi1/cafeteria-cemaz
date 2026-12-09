@@ -35,12 +35,14 @@ export function getCodeStatus(code = '') {
   return 'pending';
 }
 
-export function normalizeLunch({ name = '', special = false }) {
-  return {
+export function normalizeLunch({ name = '', special = false, icon = '' }) {
+  const lunch = {
     name: name.trim(),
     price: special ? 25 : 20,
     special: Boolean(special)
   };
+  if (icon) lunch.icon = icon;
+  return lunch;
 }
 
 export function getServiceStatus(dayOfWeek = new Date().getDay()) {

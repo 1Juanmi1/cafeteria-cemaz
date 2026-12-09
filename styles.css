@@ -31,3 +31,7 @@ body::before {
 .admin-form select { width: 100%; padding: 0.8rem 0.9rem; border: 1px solid rgba(93, 45, 35, 0.2); border-radius: 0.65rem; background: #fffaf4; color: inherit; font: inherit; }
 .catalog-list { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.85rem; }
 .catalog-chip { padding: 0.35rem 0.6rem; border-radius: 999px; background: rgba(76, 107, 77, 0.12); color: #3d573f; font-size: 0.82rem; }
+.communications-list { display: grid; gap: 0.7rem; margin-top: 1rem; }
+.communication-item { padding: 0.8rem; border: 1px solid rgba(93, 45, 35, 0.15); border-radius: 0.7rem; background: #fffaf4; }
+.communication-item p { margin: 0.3rem 0 0.6rem; font-size: 0.82rem; color: var(--muted); }
+.communication-item .button { font-size: 0.72rem; padding: 0.45rem 0.7rem; }

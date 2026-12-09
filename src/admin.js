@@ -1,4 +1,4 @@
-import { auth, addDoc, collection, db, doc, getDocs, onAuthStateChanged, orderBy, query, serverTimestamp, setDoc, signInWithEmailAndPassword, signOut } from './firebase.js';
+import { auth, addDoc, collection, db, deleteDoc, doc, getDocs, onAuthStateChanged, orderBy, query, serverTimestamp, setDoc, signInWithEmailAndPassword, signOut } from './firebase.js';
 
 const $ = (selector) => document.querySelector(selector);
 const ADMIN_UID = 'bIoQmRMp4qUzpc4Apfifq9Zocdt1';
@@ -14,8 +14,8 @@ const DEFAULT_PRODUCTS = [
 const DEFAULT_SELECTED = ['Huevo revuelto', 'Frijoles', 'Plátano', 'Pan con pasta de pollo', 'Tacos con pollo', 'Atol de haba'];
 let products = [...DEFAULT_PRODUCTS];
 let lunchProducts = [
-  { name: 'Pollo al horno', special: false, price: 20 },
-  { name: 'Carne guisada especial', special: true, price: 25 }
+  { name: 'Pollo al horno', special: false, price: 20, icon: '🍗' },
+  { name: 'Carne guisada especial', special: true, price: 25, icon: '🥘' }
 ];
 
 function firebaseMessage(error, fallback) {
@@ -52,13 +52,13 @@ function renderChecklist(selectedNames = DEFAULT_SELECTED) {
 }
 
 function renderLunchCatalog(selectedNames = []) {
-  const options = lunchProducts.map((lunch) => `<option value="${lunch.name}">${lunch.name}${lunch.special ? ' · Especial · Q25' : ' · Q20'}</option>`).join('');
+  const options = lunchProducts.map((lunch) => `<option value="${lunch.name}">${lunch.icon || '🍽️'} ${lunch.name}${lunch.special ? ' · Especial · Q25' : ' · Q20'}</option>`).join('');
   $('#lunch-one').innerHTML = options;
   $('#lunch-two').innerHTML = options;
   if (selectedNames[0]) $('#lunch-one').value = selectedNames[0];
   if (selectedNames[1]) $('#lunch-two').value = selectedNames[1];
   const list = $('#lunch-products-list');
-  if (list) list.innerHTML = lunchProducts.map((lunch) => `<span class="catalog-chip">${lunch.name}${lunch.special ? ' · Q25' : ' · Q20'}</span>`).join('');
+  if (list) list.innerHTML = lunchProducts.map((lunch) => `<span class="catalog-chip">${lunch.icon || '🍽️'} ${lunch.name}${lunch.special ? ' · Q25' : ' · Q20'}</span>`).join('');
 }
 
 async function loadLunchProducts() {
@@ -123,6 +123,17 @@ async function loadOpinions() {
   }
 }
 
+async function loadCommunications() {
+  const list = $('#communications-list');
+  if (!list) return;
+  try {
+    const snapshot = await getDocs(query(collection(db, 'communications'), orderBy('createdAt', 'desc')));
+    list.innerHTML = snapshot.empty ? '<p class="private-empty">No hay comunicados publicados.</p>' : snapshot.docs.map((item) => `<article class="communication-item"><strong>${item.data().title}</strong><p>${item.data().content}</p><button class="button button-light delete-communication" data-id="${item.id}" type="button">Eliminar</button></article>`).join('');
+  } catch (error) {
+    list.innerHTML = `<p class="private-empty">${firebaseMessage(error, 'No fue posible consultar los comunicados')}</p>`;
+  }
+}
+
 onAuthStateChanged(auth, async (user) => {
   if (!user) { showLogin(); return; }
   if (user.uid !== ADMIN_UID) {
@@ -135,6 +146,7 @@ onAuthStateChanged(auth, async (user) => {
   await loadLunchProducts();
   await loadCurrentData();
   await loadOpinions();
+  await loadCommunications();
 });
 
 $('#login-form')?.addEventListener('submit', async (event) => {
@@ -153,7 +165,7 @@ $('#lunch-product-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   const special = $('#lunch-product-special').checked;
-  const product = { name: $('#lunch-product-name').value.trim(), special, price: special ? 25 : 20, active: true, createdAt: serverTimestamp() };
+  const product = { name: $('#lunch-product-name').value.trim(), special, price: special ? 25 : 20, icon: $('#lunch-product-emoji').value, active: true, createdAt: serverTimestamp() };
   try {
     await addDoc(collection(db, 'lunchProducts'), product);
     lunchProducts.push(product);
@@ -206,6 +218,19 @@ $('#notice-form')?.addEventListener('submit', async (event) => {
     await addDoc(collection(db, 'communications'), { title: $('#notice-title').value.trim(), content: $('#notice-body').value.trim(), active: true, createdAt: serverTimestamp(), createdBy: auth.currentUser.uid });
     $('#notice-message').textContent = 'El comunicado fue publicado.';
     form.reset();
+    await loadCommunications();
   } catch (error) { $('#notice-message').textContent = firebaseMessage(error, 'No fue posible publicar el comunicado'); }
+});
+
+$('#communications-list')?.addEventListener('click', async (event) => {
+  const button = event.target.closest('.delete-communication');
+  if (!button) return;
+  if (!confirm('¿Desea eliminar este comunicado?')) return;
+  try {
+    await deleteDoc(doc(db, 'communications', button.dataset.id));
+    await loadCommunications();
+  } catch (error) {
+    $('#notice-message').textContent = firebaseMessage(error, 'No fue posible eliminar el comunicado');
+  }
 });
 

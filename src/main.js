@@ -59,7 +59,7 @@ function renderLunches(menu = FALLBACK_LUNCHES) {
   const grid = $('.lunch-grid');
   const normalized = menu.slice(0, 2).map(normalizeLunch);
   if (!grid) return;
-  grid.innerHTML = normalized.map((lunch, index) => `<article class="lunch-card ${index === 0 ? 'featured-lunch' : ''}">${lunch.special ? '<span class="card-tag special-label">Almuerzo especial</span>' : ''}<span class="food-emoji">${index === 0 ? '🍗' : '🥘'}</span><h3>${lunch.name || 'Almuerzo disponible'}</h3><div class="card-footer"><strong>Q${lunch.price}</strong><span>Desde las 11:30</span></div></article>`).join('');
+  grid.innerHTML = normalized.map((lunch, index) => `<article class="lunch-card ${index === 0 ? 'featured-lunch' : ''}">${lunch.special ? '<span class="card-tag special-label">Almuerzo especial</span>' : ''}<span class="food-emoji">${lunch.icon || (index === 0 ? '🍗' : '🥘')}</span><h3>${lunch.name || 'Almuerzo disponible'}</h3><div class="card-footer"><strong>Q${lunch.price}</strong><span>Desde las 11:30</span></div></article>`).join('');
   const notice = $('#special-notice');
   const special = normalized.find((lunch) => lunch.special);
   if (notice) {

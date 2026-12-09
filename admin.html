@@ -36,6 +36,8 @@
             <div class="admin-card-heading"><div><p class="eyebrow">Catálogo editable</p><h2>Almuerzos</h2></div><span>Guardar opciones</span></div>
             <form id="lunch-product-form" class="admin-form product-form">
               <label for="lunch-product-name">Nombre del almuerzo</label><input id="lunch-product-name" placeholder="Ej. Pollo guisado" required />
+              <label for="lunch-product-emoji">Emoji del almuerzo</label>
+              <select id="lunch-product-emoji"><option value="🍗">🍗 Pollo</option><option value="🥘">🥘 Guisado</option><option value="🍲">🍲 Sopa</option><option value="🍝">🍝 Pasta</option><option value="🌮">🌮 Tacos</option><option value="🍛">🍛 Arroz</option><option value="🍽️">🍽️ Otro</option></select>
               <label class="check-row"><input id="lunch-product-special" type="checkbox" /> Marcar como almuerzo especial · Q25</label>
               <button class="button button-light" type="submit">Agregar al catálogo</button>
               <p class="form-message" id="lunch-product-message" role="status"></p>
@@ -80,6 +82,7 @@
               <button class="button button-primary" type="submit">Publicar comunicado</button>
               <p class="form-message" id="notice-message" role="status"></p>
             </form>
+            <div id="communications-list" class="communications-list"></div>
           </section>
 
           <section class="admin-card private-card">
@@ -89,7 +92,7 @@
         </div>
       </section>
     </main>
-    <script type="module" src="src/admin.js?v=20261209-2"></script>
+    <script type="module" src="src/admin.js?v=20261209-3"></script>
   </body>
 </html>
 
