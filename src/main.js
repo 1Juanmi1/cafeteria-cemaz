@@ -108,13 +108,16 @@ function renderBreakfast(products, selectedNames) {
     return;
   }
   const selected = selectedNames?.length ? selectedNames : FALLBACK_BREAKFAST;
-  const groups = products.filter((product) => selected.includes(product.name)).reduce((result, product) => {
-    const category = product.category || 'Otras opciones';
-    result[category] ??= [];
-    result[category].push(product.name);
+  const catalogByName = new Map(products.map((product) => [product.name, product]));
+  const groups = selected.map((name) => ({
+    name,
+    category: catalogByName.get(name)?.category || 'Otras opciones'
+  })).reduce((result, product) => {
+    result[product.category] ??= [];
+    result[product.category].push(product.name);
     return result;
   }, {});
-  list.innerHTML = Object.entries(groups).map(([title, items]) => `<div class="breakfast-group"><h3>${title}</h3><div class="breakfast-items">${items.map((item) => `<span>${item}</span>`).join('')}</div></div>`).join('');
+  list.innerHTML = Object.entries(groups).map(([title, items]) => `<div class="breakfast-group"><h3>${escapeHtml(title)}</h3><div class="breakfast-items">${items.map((item) => `<span>${escapeHtml(item)}</span>`).join('')}</div></div>`).join('');
   status.textContent = 'Consulte las opciones disponibles para el día de hoy.';
 }
 
@@ -166,6 +169,7 @@ $('#opinion-message')?.addEventListener('input', (event) => { $('#character-coun
 
 $('#opinion-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
+  const form = event.currentTarget;
   const result = validateOpinion({ message: $('#opinion-message').value, name: $('#opinion-name').value });
   const status = $('#opinion-message-status');
   if (!result.valid) { status.textContent = result.error; status.style.color = '#b5543e'; return; }
@@ -174,7 +178,7 @@ $('#opinion-form')?.addEventListener('submit', async (event) => {
     await addDoc(collection(db, 'opinions'), { text: result.message, optionalName: result.name || null, participationCode: code, createdAt: serverTimestamp(), status: 'new' });
     status.innerHTML = `Gracias por participar. Su opinión fue recibida de forma privada.<br><strong>Código de participación: ${code}</strong>`;
     status.style.color = '#587250';
-    event.currentTarget.reset();
+    form.reset();
     $('#character-count').textContent = '0 / 500';
   } catch { status.textContent = 'No fue posible enviar la opinión. Inténtelo nuevamente.'; status.style.color = '#b5543e'; }
 });
