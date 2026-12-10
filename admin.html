@@ -70,6 +70,7 @@
           <section class="admin-card">
             <div class="admin-card-heading"><div><p class="eyebrow">Selección del día</p><h2>Desayunos disponibles</h2></div><span>Checklist</span></div>
             <form id="breakfast-form" class="admin-form checklist"></form>
+            <p class="form-message" id="breakfast-published-at" role="status"></p>
             <button class="button button-primary" id="publish-breakfast" type="button">Publicar desayunos seleccionados</button>
             <p class="form-message" id="breakfast-message" role="status"></p>
           </section>
@@ -98,12 +99,25 @@
           </section>
 
           <section class="admin-card">
+            <div class="admin-card-heading"><div><p class="eyebrow">Participación por premio</p><h2>Sorteos y códigos</h2></div><span>Administración privada</span></div>
+            <form id="prize-form" class="admin-form">
+              <label for="prize-name">Premio de la nueva actividad</label>
+              <input id="prize-name" maxlength="120" required placeholder="Ej. Un almuerzo gratis" />
+              <button class="button button-primary" type="submit">Abrir actividad</button>
+              <p class="form-message" id="prize-admin-message" role="status"></p>
+            </form>
+            <p class="form-message" id="prize-round-status" role="status">Cargando actividad...</p>
+            <p class="form-message" id="prize-entry-count"></p>
+            <div id="prize-entry-list" class="catalog-list"></div>
+            <h3>Historial de actividades</h3>
+            <div id="prize-round-history" class="communications-list"></div>
+          </section>
+
+          <section class="admin-card">
             <div class="admin-card-heading"><div><p class="eyebrow">Visibilidad pÃºblica</p><h2>Actividades</h2></div><span>Control general</span></div>
             <form id="visibility-form" class="admin-form">
               <label for="survey-visibility">Encuesta semanal</label>
               <select id="survey-visibility"><option value="active">Activa</option><option value="soon">PrÃ³ximamente</option></select>
-              <label for="prize-visibility">ParticipaciÃ³n por premio</label>
-              <select id="prize-visibility"><option value="active">Activa</option><option value="soon">PrÃ³ximamente</option></select>
               <button class="button button-primary" type="submit">Guardar visibilidad</button>
               <p class="form-message" id="visibility-message" role="status"></p>
             </form>
@@ -116,7 +130,7 @@
         </div>
       </section>
     </main>
-    <script type="module" src="src/admin.js?v=20261210-1"></script>
+    <script type="module" src="src/admin.js?v=20261210-3"></script>
   </body>
 </html>
 

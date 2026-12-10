@@ -1,4 +1,5 @@
-import { auth, addDoc, collection, db, deleteDoc, doc, getDocs, onAuthStateChanged, orderBy, query, serverTimestamp, setDoc, signInWithEmailAndPassword, signOut } from './firebase.js';
+import { auth, addDoc, collection, db, deleteDoc, doc, getDoc, getDocs, onAuthStateChanged, orderBy, query, runTransaction, serverTimestamp, setDoc, signInWithEmailAndPassword, signOut, where } from './firebase.js';
+import { choosePrizeWinner, escapeHtml, getPrizeRoundActions, validatePrizeName } from './app.js';
 
 const $ = (selector) => document.querySelector(selector);
 const ADMIN_UID = 'bIoQmRMp4qUzpc4Apfifq9Zocdt1';
@@ -11,7 +12,6 @@ const DEFAULT_PRODUCTS = [
   { name: 'Porción de plátano', category: 'Otras opciones' }, { name: 'Atol de haba', category: 'Otras opciones' }, { name: 'Corazón de trigo', category: 'Otras opciones' },
   { name: 'Incaparina', category: 'Otras opciones' }, { name: 'Arroz en leche', category: 'Otras opciones' }, { name: 'Arroz en chocolate', category: 'Otras opciones' }
 ];
-const DEFAULT_SELECTED = ['Huevo revuelto', 'Frijoles', 'Plátano', 'Pan con pasta de pollo', 'Tacos con pollo', 'Atol de haba'];
 let products = [...DEFAULT_PRODUCTS];
 let lunchProducts = [
   { name: 'Pollo al horno', special: false, price: 20, icon: '🍗' },
@@ -41,7 +41,7 @@ function showDashboard() {
   $('#admin-dashboard').hidden = false;
 }
 
-function renderChecklist(selectedNames = DEFAULT_SELECTED) {
+function renderChecklist(selectedNames = []) {
   const form = $('#breakfast-form');
   const groups = products.reduce((result, product) => {
     result[product.category] ??= [];
@@ -90,20 +90,38 @@ async function loadProducts() {
 
 async function loadCurrentData() {
   try {
-    const [lunchSnapshot, breakfastSnapshot] = await Promise.all([
-      getDocs(query(collection(db, 'dailyLunches'), orderBy('updatedAt', 'desc'))),
-      getDocs(query(collection(db, 'dailyBreakfast'), orderBy('updatedAt', 'desc')))
-    ]);
+    const lunchSnapshot = await getDocs(query(collection(db, 'dailyLunches'), orderBy('updatedAt', 'desc')));
     const lunches = lunchSnapshot.docs[0]?.data()?.lunches;
-    const selected = breakfastSnapshot.docs[0]?.data()?.selectedNames;
     if (lunches) {
       renderLunchCatalog(lunches.map((lunch) => lunch.name));
       $('#lunch-two-special').checked = Boolean(lunches[1]?.special);
     }
-    renderChecklist(selected?.length ? selected : DEFAULT_SELECTED);
   } catch (error) {
-    console.warn('No se pudieron cargar los datos publicados', error);
-    renderChecklist();
+    console.warn('No se pudieron cargar los almuerzos publicados', error);
+  }
+
+  const publicationStatus = $('#breakfast-published-at');
+  try {
+    const breakfastSnapshot = await getDoc(doc(db, 'dailyBreakfast', 'current'));
+    if (!breakfastSnapshot.exists()) {
+      renderChecklist([]);
+      if (publicationStatus) publicationStatus.textContent = 'Todavía no se ha publicado una selección.';
+      return;
+    }
+
+    const publication = breakfastSnapshot.data();
+    const selected = Array.isArray(publication.selectedNames) ? publication.selectedNames : [];
+    renderChecklist(selected);
+    const updatedAt = publication.updatedAt?.toDate?.();
+    if (publicationStatus) {
+      publicationStatus.textContent = updatedAt
+        ? `Última publicación: ${new Intl.DateTimeFormat('es-GT', { dateStyle: 'medium', timeStyle: 'short' }).format(updatedAt)}`
+        : 'Hay una selección publicada.';
+    }
+  } catch (error) {
+    console.warn('No se pudo leer la publicación de desayunos', error);
+    renderChecklist([]);
+    if (publicationStatus) publicationStatus.textContent = firebaseMessage(error, 'No se pudo consultar la publicación de desayunos');
   }
 }
 
@@ -117,7 +135,7 @@ async function loadOpinions() {
     }
     list.innerHTML = snapshot.docs.map((item) => {
       const opinion = item.data();
-      return `<article class="opinion-item"><strong>${opinion.optionalName || 'Sin nombre'}</strong><p>${opinion.text}</p><small>Código: ${opinion.participationCode || 'No disponible'}</small></article>`;
+      return `<article class="opinion-item"><strong>${escapeHtml(opinion.optionalName || 'Sin nombre')}</strong><p>${escapeHtml(opinion.text)}</p><small>Código: ${escapeHtml(opinion.participationCode || 'No disponible')}</small></article>`;
     }).join('');
   } catch {
     list.innerHTML = '<p class="private-empty">No fue posible consultar las opiniones.</p>';
@@ -145,13 +163,86 @@ async function loadSurvey() {
   } catch (error) { console.warn('No se pudo cargar la encuesta', error); }
 }
 
+function prizeRoundLabel(round) {
+  if (round.status === 'open') return 'Actividad abierta';
+  if (round.status === 'closed') return 'Cerrada · sorteo pendiente';
+  if (round.status === 'drawn' && round.winnerClaimed) return 'Premio entregado';
+  if (round.status === 'drawn') return 'Ganador elegido · pendiente de entrega';
+  return 'Estado desconocido';
+}
+
+function renderPrizeAdmin(rounds, activeRoundId, entries) {
+  const activeRound = rounds.find((round) => round.id === activeRoundId);
+  const displayedRound = activeRound || rounds[0];
+  const summary = $('#prize-round-status');
+  const entryCount = $('#prize-entry-count');
+  const entryList = $('#prize-entry-list');
+  const history = $('#prize-round-history');
+
+  if (!displayedRound) {
+    if (summary) summary.textContent = 'Todavía no hay actividades de premios.';
+    if (entryCount) entryCount.textContent = '';
+    if (entryList) entryList.innerHTML = '';
+  } else {
+    if (summary) summary.textContent = `${displayedRound.prizeName} · ${prizeRoundLabel(displayedRound)}`;
+    if (entryCount) entryCount.textContent = `${entries.length} códigos en esta actividad.`;
+    if (entryList) {
+      entryList.innerHTML = entries.length
+        ? entries.map((entry) => `<span class="catalog-chip"><code>${escapeHtml(entry.code)}</code></span>`).join('')
+        : '<p class="private-empty">Todavía no hay códigos para esta actividad.</p>';
+    }
+  }
+
+  if (history) {
+    history.innerHTML = rounds.length ? rounds.map((round) => {
+      const actions = getPrizeRoundActions({ round, activeRoundId });
+      const buttons = actions.map((action) => {
+        const label = { close: 'Cerrar actividad', draw: 'Sortear ganador', claim: 'Marcar como entregado' }[action];
+        return `<button class="button button-light" data-prize-action="${action}" data-round-id="${escapeHtml(round.id)}" type="button">${label}</button>`;
+      }).join('');
+      const winner = round.winnerCode ? `<p><small>Código ganador: <code>${escapeHtml(round.winnerCode)}</code></small></p>` : '';
+      return `<article class="communication-item"><strong>${escapeHtml(round.prizeName)}</strong><p>${prizeRoundLabel(round)}</p>${winner}${buttons}</article>`;
+    }).join('') : '<p class="private-empty">Aún no hay sorteos anteriores.</p>';
+  }
+}
+
+async function loadPrizeAdmin() {
+  const message = $('#prize-admin-message');
+  try {
+    const [settingsSnapshot, roundsSnapshot] = await Promise.all([
+      getDoc(doc(db, 'prizeSettings', 'current')),
+      getDocs(collection(db, 'prizeRounds'))
+    ]);
+    const settings = settingsSnapshot.exists() ? settingsSnapshot.data() : {};
+    const rounds = roundsSnapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    const activeRoundId = settings.activeRoundId || null;
+    if (activeRoundId && !rounds.some((round) => round.id === activeRoundId)) {
+      throw new Error('La actividad activa no aparece en el historial de sorteos.');
+    }
+
+    const displayedRound = rounds.find((round) => round.id === activeRoundId) || rounds[0];
+    let entries = [];
+    if (displayedRound) {
+      const entriesSnapshot = await getDocs(query(collection(db, 'prizeEntries'), where('roundId', '==', displayedRound.id)));
+      entries = entriesSnapshot.docs.map((item) => ({ code: item.id })).sort((a, b) => a.code.localeCompare(b.code));
+    }
+    renderPrizeAdmin(rounds, activeRoundId, entries);
+    if (message) message.textContent = '';
+    return true;
+  } catch (error) {
+    console.error('No se pudo cargar la administración de premios', error);
+    if (message) message.textContent = firebaseMessage(error, 'No se pudo consultar la actividad de premios');
+    return false;
+  }
+}
+
 async function loadVisibility() {
   try {
     const snapshot = await getDocs(query(collection(db, 'siteSettings'), orderBy('updatedAt', 'desc')));
     const settings = snapshot.docs[0]?.data();
     if (!settings) return;
     $('#survey-visibility').value = settings.surveyActive === false ? 'soon' : 'active';
-    $('#prize-visibility').value = settings.prizeActive === false ? 'soon' : 'active';
   } catch (error) { console.warn('No se pudo cargar la visibilidad', error); }
 }
 
@@ -170,7 +261,94 @@ onAuthStateChanged(auth, async (user) => {
   await loadCommunications();
   await loadSurvey();
   await loadVisibility();
+  await loadPrizeAdmin();
 });
+
+async function openPrizeRound(prizeName) {
+  const settingsReference = doc(db, 'prizeSettings', 'current');
+  const roundReference = doc(collection(db, 'prizeRounds'));
+  await runTransaction(db, async (transaction) => {
+    const settingsSnapshot = await transaction.get(settingsReference);
+    if (settingsSnapshot.exists() && settingsSnapshot.data().activeRoundId) {
+      throw new Error('Cierre la actividad actual antes de iniciar otra.');
+    }
+
+    transaction.set(roundReference, {
+      prizeName,
+      status: 'open',
+      winnerCode: null,
+      winnerClaimed: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    transaction.set(settingsReference, {
+      activeRoundId: roundReference.id,
+      latestRoundId: roundReference.id,
+      updatedAt: serverTimestamp(),
+      updatedBy: auth.currentUser.uid
+    });
+  });
+}
+
+async function closePrizeRound(roundId) {
+  const settingsReference = doc(db, 'prizeSettings', 'current');
+  const roundReference = doc(db, 'prizeRounds', roundId);
+  await runTransaction(db, async (transaction) => {
+    const settingsSnapshot = await transaction.get(settingsReference);
+    const roundSnapshot = await transaction.get(roundReference);
+    if (!settingsSnapshot.exists() || settingsSnapshot.data().activeRoundId !== roundId
+      || !roundSnapshot.exists() || roundSnapshot.data().status !== 'open') {
+      throw new Error('La actividad ya no está abierta.');
+    }
+
+    transaction.set(roundReference, { status: 'closed', updatedAt: serverTimestamp() }, { merge: true });
+    transaction.set(settingsReference, {
+      activeRoundId: null,
+      latestRoundId: roundId,
+      updatedAt: serverTimestamp(),
+      updatedBy: auth.currentUser.uid
+    }, { merge: true });
+  });
+}
+
+async function drawPrizeWinner(roundId) {
+  const entriesSnapshot = await getDocs(query(collection(db, 'prizeEntries'), where('roundId', '==', roundId)));
+  const entries = entriesSnapshot.docs.map((item) => ({ code: item.id }));
+  const winner = choosePrizeWinner(entries);
+  if (!winner) throw new Error('No hay participaciones para sortear en esta actividad.');
+
+  const roundReference = doc(db, 'prizeRounds', roundId);
+  await runTransaction(db, async (transaction) => {
+    const roundSnapshot = await transaction.get(roundReference);
+    if (!roundSnapshot.exists() || roundSnapshot.data().status !== 'closed' || roundSnapshot.data().winnerCode) {
+      throw new Error('Esta actividad ya fue sorteada o no está cerrada.');
+    }
+    transaction.set(roundReference, {
+      status: 'drawn',
+      winnerCode: winner.code,
+      winnerClaimed: false,
+      winnerDrawnAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  });
+  return `Sorteo realizado. Código ganador: ${winner.code}.`;
+}
+
+async function claimPrize(roundId) {
+  const roundReference = doc(db, 'prizeRounds', roundId);
+  await runTransaction(db, async (transaction) => {
+    const roundSnapshot = await transaction.get(roundReference);
+    const round = roundSnapshot.exists() ? roundSnapshot.data() : null;
+    if (!round || round.status !== 'drawn' || !round.winnerCode || round.winnerClaimed) {
+      throw new Error('Este premio ya fue entregado o aún no tiene ganador.');
+    }
+    transaction.set(roundReference, {
+      winnerClaimed: true,
+      winnerClaimedAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }, { merge: true });
+  });
+}
 
 $('#login-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -183,6 +361,51 @@ $('#login-form')?.addEventListener('submit', async (event) => {
 });
 
 $('#logout-button')?.addEventListener('click', () => signOut(auth));
+
+$('#prize-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const validation = validatePrizeName($('#prize-name').value);
+  const message = $('#prize-admin-message');
+  if (!validation.valid) {
+    message.textContent = validation.error;
+    return;
+  }
+  try {
+    await openPrizeRound(validation.name);
+    form.reset();
+    if (await loadPrizeAdmin()) message.textContent = 'La actividad de premios quedó abierta.';
+  } catch (error) {
+    message.textContent = firebaseMessage(error, 'No fue posible abrir la actividad');
+  }
+});
+
+$('#prize-round-history')?.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-prize-action]');
+  if (!button) return;
+  button.disabled = true;
+  const message = $('#prize-admin-message');
+  const { prizeAction: action, roundId } = button.dataset;
+  try {
+    let resultMessage = '';
+    if (action === 'close') {
+      await closePrizeRound(roundId);
+      resultMessage = 'La actividad quedó cerrada.';
+    } else if (action === 'draw') {
+      resultMessage = await drawPrizeWinner(roundId);
+    } else if (action === 'claim') {
+      await claimPrize(roundId);
+      resultMessage = 'El premio quedó marcado como entregado.';
+    } else {
+      return;
+    }
+    if (await loadPrizeAdmin()) message.textContent = resultMessage;
+  } catch (error) {
+    const errorMessage = firebaseMessage(error, 'No fue posible actualizar la actividad');
+    await loadPrizeAdmin();
+    message.textContent = errorMessage;
+  }
+});
 
 $('#lunch-product-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -220,6 +443,7 @@ $('#lunch-form')?.addEventListener('submit', async (event) => {
 $('#breakfast-product-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
+  const selectedNames = [...$('#breakfast-form input:checked')].map((input) => input.value);
   if (products.some((item) => item.name.toLowerCase() === $('#breakfast-product-name').value.trim().toLowerCase())) {
     $('#breakfast-product-message').textContent = 'Ese producto ya existe en el catálogo.';
     return;
@@ -228,7 +452,7 @@ $('#breakfast-product-form')?.addEventListener('submit', async (event) => {
   try {
     const reference = await addDoc(collection(db, 'breakfastProducts'), product);
     products.push({ ...product, id: reference.id });
-    renderChecklist();
+    renderChecklist(selectedNames);
     form.reset();
     $('#breakfast-product-message').textContent = 'El producto fue agregado al catálogo.';
   } catch (error) { $('#breakfast-product-message').textContent = firebaseMessage(error, 'No fue posible agregar el producto'); }
@@ -239,6 +463,10 @@ $('#publish-breakfast')?.addEventListener('click', async () => {
   try {
     await setDoc(doc(db, 'dailyBreakfast', 'current'), { selectedNames, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
     $('#breakfast-message').textContent = 'La selección de desayunos fue publicada.';
+    const publicationStatus = $('#breakfast-published-at');
+    if (publicationStatus) {
+      publicationStatus.textContent = `Última publicación: ${new Intl.DateTimeFormat('es-GT', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}`;
+    }
   } catch (error) { $('#breakfast-message').textContent = firebaseMessage(error, 'No fue posible publicar los desayunos'); }
 });
 
@@ -279,7 +507,6 @@ $('#visibility-form')?.addEventListener('submit', async (event) => {
   try {
     await setDoc(doc(db, 'siteSettings', 'current'), {
       surveyActive: $('#survey-visibility').value === 'active',
-      prizeActive: $('#prize-visibility').value === 'active',
       updatedAt: serverTimestamp(),
       updatedBy: auth.currentUser.uid
     });

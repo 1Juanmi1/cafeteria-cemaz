@@ -1,8 +1,7 @@
-import { createParticipationCode, getCodeStatus, getServiceStatus, normalizeLunch, statusMessage, validateOpinion } from './app.js';
-import { addDoc, collection, db, doc, getDoc, getDocs, limit, query, serverTimestamp, where } from './firebase.js';
+import { createParticipationCode, escapeHtml, getBreakfastDisplayState, getCodeStatus, getServiceStatus, normalizeLunch, statusMessage, validateOpinion } from './app.js';
+import { addDoc, collection, db, doc, getDoc, getDocs, limit, query, runTransaction, serverTimestamp, where } from './firebase.js';
 
 const $ = (selector) => document.querySelector(selector);
-const FALLBACK_BREAKFAST = ['Huevo revuelto', 'Frijoles', 'Plátano', 'Pan con pasta de pollo', 'Tacos con pollo', 'Atol de haba'];
 const FALLBACK_LUNCHES = [{ name: 'Pollo al horno', special: false }, { name: 'Carne guisada especial', special: true }];
 const FALLBACK_PRODUCTS = [
   { name: 'Huevo revuelto', category: 'Desayuno típico' }, { name: 'Huevo estrellado', category: 'Desayuno típico' },
@@ -25,6 +24,34 @@ async function readPublicDoc(collectionName) {
   }
 }
 
+async function readBreakfastPublication() {
+  try {
+    const snapshot = await getDoc(doc(db, 'dailyBreakfast', 'current'));
+    return { publication: snapshot.exists() ? snapshot.data() : null, readError: false };
+  } catch (error) {
+    console.warn('No se pudo leer la publicación de desayunos desde Firebase', error);
+    return { publication: null, readError: true };
+  }
+}
+
+async function readPrizeState() {
+  try {
+    const settingsSnapshot = await getDoc(doc(db, 'prizeSettings', 'current'));
+    if (!settingsSnapshot.exists()) return { settings: null, round: null, readError: false };
+
+    const settings = settingsSnapshot.data();
+    const roundId = settings.activeRoundId || settings.latestRoundId;
+    if (typeof roundId !== 'string' || !roundId) return { settings, round: null, readError: false };
+
+    const roundSnapshot = await getDoc(doc(db, 'prizeRounds', roundId));
+    if (!roundSnapshot.exists()) return { settings, round: null, readError: true };
+    return { settings, round: roundSnapshot.data(), readError: false };
+  } catch (error) {
+    console.warn('No se pudo leer el estado de premios desde Firebase', error);
+    return { settings: null, round: null, readError: true };
+  }
+}
+
 async function readBreakfastProducts() {
   try {
     const snapshot = await getDocs(query(collection(db, 'breakfastProducts'), where('active', '==', true)));
@@ -34,10 +61,6 @@ async function readBreakfastProducts() {
     console.warn('No se pudieron leer los productos de desayuno', error);
     return FALLBACK_PRODUCTS;
   }
-}
-
-function escapeHtml(value = '') {
-  return String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character]));
 }
 
 async function readCommunications() {
@@ -76,12 +99,32 @@ function renderVisibility(settings) {
     if (surveyPanel?.querySelector('.survey-panel > p')) surveyPanel.querySelector('.survey-panel > p').textContent = 'La próxima encuesta estará disponible próximamente.';
     if (surveyForm) { surveyForm.innerHTML = '<p class="form-message">Próximamente</p>'; surveyForm.hidden = false; }
   }
-  const prizePanel = $('#codigo');
-  const prizeForm = $('#code-form');
-  if (settings?.prizeActive === false) {
-    if (prizePanel?.querySelector('h2')) prizePanel.querySelector('h2').textContent = 'Participación próximamente';
-    if (prizePanel?.querySelector('p')) prizePanel.querySelector('p').textContent = 'La próxima actividad con premio estará disponible próximamente.';
-    if (prizeForm) prizeForm.hidden = true;
+}
+
+function renderPrizeActivity({ settings, round, readError }) {
+  const panel = $('#codigo');
+  const heading = panel?.querySelector('h2');
+  const description = panel?.querySelector('p');
+  if (!heading || !description) return;
+
+  if (readError) {
+    heading.textContent = 'No se pudo consultar la actividad';
+    description.textContent = 'Inténtelo de nuevo más tarde. Puede consultar un código mientras el servicio esté disponible.';
+    return;
+  }
+
+  if (settings?.activeRoundId && round?.status === 'open') {
+    heading.textContent = `Participe por ${round.prizeName}`;
+    description.textContent = 'Envíe su opinión durante esta actividad para recibir un código de participación.';
+  } else if (round?.status === 'closed') {
+    heading.textContent = 'Sorteo pendiente';
+    description.textContent = `La actividad por ${round.prizeName} está cerrada. Consulte aquí su código cuando se anuncie el resultado.`;
+  } else if (round?.status === 'drawn') {
+    heading.textContent = 'Resultado del sorteo';
+    description.textContent = `El sorteo de ${round.prizeName} ya se realizó. Consulte su código para conocer el resultado.`;
+  } else {
+    heading.textContent = 'Participación próximamente';
+    description.textContent = 'No hay una actividad de premios abierta. Puede consultar códigos de actividades anteriores.';
   }
 }
 
@@ -98,16 +141,26 @@ function renderLunches(menu = FALLBACK_LUNCHES) {
   }
 }
 
-function renderBreakfast(products, selectedNames) {
+function renderBreakfast(products, publication, readError = false) {
   const list = $('#breakfast-list');
   const status = $('#breakfast-status');
   if (!list || !status) return;
-  if (getServiceStatus(new Date().getDay()) === 'closed') {
-    status.textContent = 'No hay servicio de cafetería los domingos.';
+  const displayState = getBreakfastDisplayState({
+    isSunday: getServiceStatus(new Date().getDay()) === 'closed',
+    readError,
+    publication
+  });
+  if (displayState !== 'published') {
     list.innerHTML = '';
+    status.textContent = {
+      closed: 'No hay servicio de cafetería los domingos.',
+      error: 'No se pudieron cargar los desayunos. Inténtelo de nuevo más tarde.',
+      unpublished: 'Los desayunos de hoy todavía no se han publicado.',
+      empty: 'Hoy no hay productos de desayuno publicados.'
+    }[displayState];
     return;
   }
-  const selected = selectedNames?.length ? selectedNames : FALLBACK_BREAKFAST;
+  const selected = publication.selectedNames;
   const catalogByName = new Map(products.map((product) => [product.name, product]));
   const groups = selected.map((name) => ({
     name,
@@ -122,17 +175,21 @@ function renderBreakfast(products, selectedNames) {
 }
 
 async function loadPublicContent() {
-  const lunches = await readPublicDoc('dailyLunches');
-  const breakfast = await readPublicDoc('dailyBreakfast');
-  const products = await readBreakfastProducts();
-  const communications = await readCommunications();
-  const survey = await readPublicDoc('surveys');
-  const settings = await readPublicDoc('siteSettings');
+  const [lunches, breakfast, products, communications, survey, settings, prize] = await Promise.all([
+    readPublicDoc('dailyLunches'),
+    readBreakfastPublication(),
+    readBreakfastProducts(),
+    readCommunications(),
+    readPublicDoc('surveys'),
+    readPublicDoc('siteSettings'),
+    readPrizeState()
+  ]);
   renderLunches(lunches?.lunches || FALLBACK_LUNCHES);
-  renderBreakfast(products, breakfast?.selectedNames);
+  renderBreakfast(products, breakfast.publication, breakfast.readError);
   renderCommunications(communications);
   renderSurvey(survey);
   renderVisibility(settings);
+  renderPrizeActivity(prize);
 }
 
 loadPublicContent();
@@ -157,12 +214,30 @@ $('#survey-form')?.addEventListener('submit', async (event) => {
   } catch { message.textContent = 'No fue posible registrar el voto. Inténtelo nuevamente.'; message.style.color = '#b5543e'; }
 });
 
-$('#code-form')?.addEventListener('submit', (event) => {
+$('#code-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const status = getCodeStatus($('#code-input').value);
+  const code = $('#code-input').value.trim().toUpperCase();
+  let status = getCodeStatus(code);
+  if (!['invalid', 'legacy'].includes(status)) {
+    try {
+      const entrySnapshot = await getDoc(doc(db, 'prizeEntries', code));
+      if (!entrySnapshot.exists()) {
+        status = 'not-found';
+      } else {
+        const entry = entrySnapshot.data();
+        const roundSnapshot = await getDoc(doc(db, 'prizeRounds', entry.roundId));
+        status = getCodeStatus(code, entry, roundSnapshot.exists() ? roundSnapshot.data() : null);
+      }
+    } catch (error) {
+      console.error('No se pudo consultar el código de participación', error);
+      status = 'unavailable';
+    }
+  }
   const message = $('#code-message');
-  message.textContent = statusMessage(status);
-  message.style.color = status === 'winner' ? '#d7edc9' : '#f0d6b5';
+  message.textContent = status === 'unavailable'
+    ? 'No se pudo consultar el código. Inténtelo nuevamente más tarde.'
+    : statusMessage(status);
+  message.style.color = ['winner', 'claimed'].includes(status) ? '#d7edc9' : '#f0d6b5';
 });
 
 $('#opinion-message')?.addEventListener('input', (event) => { $('#character-count').textContent = `${event.currentTarget.value.length} / 500`; });
@@ -174,9 +249,54 @@ $('#opinion-form')?.addEventListener('submit', async (event) => {
   const status = $('#opinion-message-status');
   if (!result.valid) { status.textContent = result.error; status.style.color = '#b5543e'; return; }
   try {
-    const code = createParticipationCode();
-    await addDoc(collection(db, 'opinions'), { text: result.message, optionalName: result.name || null, participationCode: code, createdAt: serverTimestamp(), status: 'new' });
-    status.innerHTML = `Gracias por participar. Su opinión fue recibida de forma privada.<br><strong>Código de participación: ${code}</strong>`;
+    const opinionReference = doc(collection(db, 'opinions'));
+    const code = await runTransaction(db, async (transaction) => {
+      const settingsReference = doc(db, 'prizeSettings', 'current');
+      const settingsSnapshot = await transaction.get(settingsReference);
+      const roundId = settingsSnapshot.exists() ? settingsSnapshot.data().activeRoundId : null;
+      const roundReference = typeof roundId === 'string' && roundId ? doc(db, 'prizeRounds', roundId) : null;
+      const roundSnapshot = roundReference ? await transaction.get(roundReference) : null;
+      let entryReference = null;
+      let participationCode = null;
+
+      if (roundSnapshot?.exists() && roundSnapshot.data().status === 'open') {
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          participationCode = createParticipationCode();
+          const candidateReference = doc(db, 'prizeEntries', participationCode);
+          const candidateSnapshot = await transaction.get(candidateReference);
+          if (!candidateSnapshot.exists()) {
+            entryReference = candidateReference;
+            break;
+          }
+          participationCode = null;
+        }
+        if (!entryReference || !participationCode) {
+          throw new Error('No fue posible reservar un código único. Inténtelo nuevamente.');
+        }
+      }
+
+      const opinion = {
+        text: result.message,
+        optionalName: result.name || null,
+        createdAt: serverTimestamp(),
+        status: 'new'
+      };
+      if (participationCode) opinion.participationCode = participationCode;
+      transaction.set(opinionReference, opinion);
+
+      if (entryReference && participationCode) {
+        transaction.set(entryReference, {
+          roundId,
+          opinionId: opinionReference.id,
+          status: 'pending',
+          createdAt: serverTimestamp()
+        });
+      }
+      return participationCode;
+    });
+    status.textContent = code
+      ? `Gracias. Su opinión fue recibida de forma privada. Código de participación: ${code}`
+      : 'Gracias. Su opinión fue recibida de forma privada; no hay una actividad de premios abierta, por lo que no se generó un código.';
     status.style.color = '#587250';
     form.reset();
     $('#character-count').textContent = '0 / 500';

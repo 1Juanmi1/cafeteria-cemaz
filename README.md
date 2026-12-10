@@ -1,33 +1,31 @@
 # La Pausa · Cafetería Cemaz
 
-Primera versión visual de la comunidad digital de la cafetería.
+Sitio público y panel de administración para publicar menús, novedades, encuestas, opiniones y actividades de premios.
 
-## Qué incluye
+## Ejecutar y probar
 
-- Portada cálida y responsive.
-- Almuerzos de hoy.
-- Encuesta rápida.
-- Formulario de opinión privada con nombre opcional.
-- Generación de código de participación.
-- Consulta de código ganador.
-- Noticias, actividades y sección “Lo que estamos escuchando”.
-- Sección de desayunos con checklist de selección diaria para administración.
-- Panel administrativo de demostración para publicar almuerzos, desayunos y comunicados.
-
-## Ejecutar localmente
-
-No requiere instalación de dependencias para visualizarla. Abre `index.html` en el navegador. Para ejecutar las pruebas de lógica:
+Abre `index.html` para consultar la página. Las pruebas de lógica se ejecutan con:
 
 ```bash
 npm test
 ```
 
-## Estado de esta versión
+La página y el panel usan Firebase Authentication y Firestore. El panel solo acepta el UID administrativo configurado en `src/admin.js` y `firestore.rules`.
 
-Esta es una demo estática. Las opiniones, votos y códigos todavía no se guardan en una base de datos real. El panel administrativo usa almacenamiento local únicamente para demostrar el flujo de publicación; la siguiente etapa conectará Supabase y autenticación real.
+## Desayunos
 
-El logo actual es un marcador temporal; debe reemplazarse cuando esté disponible el logo oficial. La contraseña de demostración no debe utilizarse en producción.
+El catálogo está en `breakfastProducts`; el menú público del día se guarda en `dailyBreakfast/current`. La página diferencia entre domingo, una selección vacía, una publicación inexistente y un error de lectura. El menú de ejemplo ya no se presenta como si estuviera publicado.
 
-## Publicación inicial
+## Actividades y códigos de premio
 
-Esta versión puede publicarse como sitio estático en GitHub Pages. Cuando se agregue la base de datos y el panel administrativo, se recomienda desplegar la aplicación completa en Vercel con Supabase.
+- El administrador abre una actividad indicando el premio, la cierra, realiza un sorteo y marca la entrega.
+- Cada opinión enviada mientras la actividad está abierta recibe un código nuevo en formato `CAF-XXXXXX-XXXXXX`.
+- El texto y el nombre opcional permanecen en `opinions`, con lectura solo administrativa. `prizeEntries` contiene únicamente el código y los datos mínimos de la actividad.
+- La consulta pública permite leer un código exacto; no permite listar participaciones. Los códigos de actividades anteriores no se migran a las nuevas actividades.
+- Sin cuenta de usuario, cada envío de opinión puede generar una participación; el sistema no puede garantizar una participación por persona.
+
+## Publicación y reglas
+
+El sitio estático puede publicarse en GitHub Pages. Antes de usar las funciones nuevas de premios, publica `firestore.rules` en el proyecto de Firebase `cafeteria-cemaz`; las reglas nuevas son necesarias para guardar conjuntamente opinión y participación y proteger las consultas. Este cambio no despliega reglas ni escribe datos en Firebase.
+
+El logo oficial puede integrarse cuando esté disponible.

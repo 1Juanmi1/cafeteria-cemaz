@@ -1,12 +1,59 @@
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-export function createParticipationCode(random = Math.random) {
-  const part = () => Array.from({ length: 4 }, () => {
+export function escapeHtml(value = '') {
+  return String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character]));
+}
+
+function secureRandomUnit() {
+  if (!globalThis.crypto?.getRandomValues) {
+    throw new Error('El navegador no ofrece un generador seguro para códigos de participación.');
+  }
+  const value = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(value);
+  return value[0] / 0x100000000;
+}
+
+function secureRandomIndex(maxExclusive) {
+  if (!globalThis.crypto?.getRandomValues) {
+    throw new Error('El navegador no ofrece un generador seguro para el sorteo.');
+  }
+  if (maxExclusive > 0x100000000) {
+    throw new Error('Hay demasiadas participaciones para realizar el sorteo.');
+  }
+
+  const range = 0x100000000;
+  const limit = Math.floor(range / maxExclusive) * maxExclusive;
+  const value = new Uint32Array(1);
+  do {
+    globalThis.crypto.getRandomValues(value);
+  } while (value[0] >= limit);
+  return value[0] % maxExclusive;
+}
+
+export function createParticipationCode(random = secureRandomUnit) {
+  const part = () => Array.from({ length: 6 }, () => {
     const index = Math.floor(random() * CODE_ALPHABET.length);
     return CODE_ALPHABET[index];
   }).join('');
 
   return `CAF-${part()}-${part()}`;
+}
+
+export function choosePrizeWinner(entries, randomIndex = secureRandomIndex) {
+  if (!entries.length) return null;
+  const index = randomIndex(entries.length);
+  if (!Number.isInteger(index) || index < 0 || index >= entries.length) {
+    throw new RangeError('El índice aleatorio no corresponde a una participación.');
+  }
+  return entries[index];
+}
+
+export function getPrizeRoundActions({ round, activeRoundId = null } = {}) {
+  if (!round) return [];
+  if (round.status === 'open' && activeRoundId === round.id) return ['close'];
+  if (round.status === 'closed') return ['draw'];
+  if (round.status === 'drawn' && round.winnerClaimed !== true) return ['claim'];
+  return [];
 }
 
 export function validateOpinion({ message = '', name = '' }) {
@@ -24,15 +71,28 @@ export function validateOpinion({ message = '', name = '' }) {
   return { valid: true, message: normalizedMessage, name: normalizedName };
 }
 
-export function getCodeStatus(code = '') {
+export function validatePrizeName(name = '') {
+  const normalizedName = name.trim();
+  return normalizedName
+    ? { valid: true, name: normalizedName }
+    : { valid: false, error: 'Ingrese el nombre del premio.' };
+}
+
+export function getCodeStatus(code = '', entry = null, round = null) {
   const normalizedCode = code.trim().toUpperCase();
 
-  if (!/^CAF-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(normalizedCode)) {
+  if (/^CAF-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(normalizedCode)) return 'legacy';
+  if (!new RegExp(`^CAF-[${CODE_ALPHABET}]{6}-[${CODE_ALPHABET}]{6}$`).test(normalizedCode)) {
     return 'invalid';
   }
 
-  if (normalizedCode === 'CAF-AB12-CD34') return 'winner';
-  return 'pending';
+  if (!entry) return 'not-found';
+  if (!round) return 'previous';
+  if (round.status === 'drawn') {
+    if (round.winnerCode !== normalizedCode) return 'not-selected';
+    return round.winnerClaimed ? 'claimed' : 'winner';
+  }
+  return ['open', 'closed'].includes(round.status) ? 'pending' : 'previous';
 }
 
 export function normalizeLunch({ name = '', special = false, icon = '' }) {
@@ -49,10 +109,22 @@ export function getServiceStatus(dayOfWeek = new Date().getDay()) {
   return dayOfWeek === 0 ? 'closed' : 'open';
 }
 
+export function getBreakfastDisplayState({ isSunday = false, readError = false, publication = null } = {}) {
+  if (isSunday) return 'closed';
+  if (readError || (publication && !Array.isArray(publication.selectedNames))) return 'error';
+  if (!publication) return 'unpublished';
+  return publication.selectedNames.length ? 'published' : 'empty';
+}
+
 export function statusMessage(status) {
   return {
-    winner: 'Su código ha sido seleccionado. Preséntelo en la cafetería para validar el premio.',
-    pending: 'Su código se encuentra pendiente de resultado.',
-    invalid: 'Verifique que el código tenga el formato CAF-XXXX-XXXX.'
+    winner: '¡Felicidades! Su código fue seleccionado. Preséntelo en la cafetería para reclamar su premio.',
+    claimed: 'Este premio ya fue entregado.',
+    'not-selected': 'Su código no fue seleccionado en esta actividad.',
+    pending: 'Su participación está registrada; el resultado está pendiente.',
+    previous: 'Este código pertenece a una actividad anterior.',
+    legacy: 'Este código se emitió antes de la nueva actividad y no participa en el sorteo actual.',
+    'not-found': 'No encontramos ese código en la nueva actividad.',
+    invalid: 'Verifique que el código tenga el formato CAF-XXXXXX-XXXXXX.'
   }[status] ?? 'No pudimos consultar tu código.';
 }

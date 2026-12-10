@@ -7,6 +7,47 @@ service cloud.firestore {
         && request.auth.uid == 'bIoQmRMp4qUzpc4Apfifq9Zocdt1';
     }
 
+    function prizeSettingsPath() {
+      return /databases/$(database)/documents/prizeSettings/current;
+    }
+
+    function activeRoundId() {
+      return exists(prizeSettingsPath())
+        && get(prizeSettingsPath()).data.activeRoundId is string
+        ? get(prizeSettingsPath()).data.activeRoundId
+        : null;
+    }
+
+    function roundPath(roundId) {
+      return /databases/$(database)/documents/prizeRounds/$(roundId);
+    }
+
+    function isOpenRound(roundId) {
+      return exists(roundPath(roundId))
+        && get(roundPath(roundId)).data.status == 'open';
+    }
+
+    function hasOpenPrizeRound() {
+      let roundId = activeRoundId();
+      return roundId is string
+        && isOpenRound(roundId);
+    }
+
+    function validOpinionText() {
+      return request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500;
+    }
+
+    function hasMatchingPrizeEntry(opinionId) {
+      let code = request.resource.data.participationCode;
+      let entryPath = /databases/$(database)/documents/prizeEntries/$(code);
+      return code is string
+        && existsAfter(entryPath)
+        && getAfter(entryPath).data.opinionId == opinionId
+        && getAfter(entryPath).data.roundId == activeRoundId();
+    }
+
     match /dailyLunches/{document} {
       allow read: if true;
       allow write: if isAdmin();
@@ -33,10 +74,40 @@ service cloud.firestore {
     }
 
     match /opinions/{document} {
-      allow create: if request.resource.data.text is string
-        && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 500;
+      allow create: if validOpinionText()
+        && (hasOpenPrizeRound()
+          ? hasMatchingPrizeEntry(document)
+          : !request.resource.data.keys().hasAny(['participationCode']));
       allow read, update, delete: if isAdmin();
+    }
+
+    match /prizeSettings/{document} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /prizeRounds/{roundId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /prizeEntries/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if request.resource.data.keys().hasAll(['roundId', 'opinionId', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['roundId', 'opinionId', 'status', 'createdAt'])
+        && request.resource.data.roundId is string
+        && request.resource.data.roundId == activeRoundId()
+        && isOpenRound(request.resource.data.roundId)
+        && request.resource.data.opinionId is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt is timestamp
+        && code.matches('^CAF-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$')
+        && existsAfter(/databases/$(database)/documents/opinions/$(request.resource.data.opinionId))
+        && getAfter(/databases/$(database)/documents/opinions/$(request.resource.data.opinionId)).data.participationCode == code;
+      allow update, delete: if false;
     }
 
     match /votes/{document} {
