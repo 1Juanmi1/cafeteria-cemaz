@@ -35,3 +35,4 @@ body::before {
 .communication-item { padding: 0.8rem; border: 1px solid rgba(93, 45, 35, 0.15); border-radius: 0.7rem; background: #fffaf4; }
 .communication-item p { margin: 0.3rem 0 0.6rem; font-size: 0.82rem; color: var(--muted); }
 .communication-item .button { font-size: 0.72rem; padding: 0.45rem 0.7rem; }
+.catalog-delete { margin-left: 0.4rem; border: 0; background: transparent; color: #a33932; cursor: pointer; font-weight: 700; }

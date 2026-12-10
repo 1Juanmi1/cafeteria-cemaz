@@ -48,7 +48,7 @@ function renderChecklist(selectedNames = DEFAULT_SELECTED) {
     result[product.category].push(product);
     return result;
   }, {});
-  form.innerHTML = Object.entries(groups).map(([category, items]) => `<fieldset><legend>${category}</legend>${items.map((item) => `<label class="check-row"><input type="checkbox" value="${item.name}" ${selectedNames.includes(item.name) ? 'checked' : ''} /> ${item.name}</label>`).join('')}</fieldset>`).join('');
+  form.innerHTML = Object.entries(groups).map(([category, items]) => `<fieldset><legend>${category}</legend>${items.map((item) => `<label class="check-row"><input type="checkbox" value="${item.name}" ${selectedNames.includes(item.name) ? 'checked' : ''} /> ${item.name}${item.id ? `<button class="catalog-delete" data-kind="breakfast" data-id="${item.id}" type="button" aria-label="Eliminar ${item.name}">×</button>` : ''}</label>`).join('')}</fieldset>`).join('');
 }
 
 function renderLunchCatalog(selectedNames = []) {
@@ -165,10 +165,14 @@ $('#lunch-product-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   const special = $('#lunch-product-special').checked;
+  if (lunchProducts.some((lunch) => lunch.name.toLowerCase() === $('#lunch-product-name').value.trim().toLowerCase())) {
+    $('#lunch-product-message').textContent = 'Ese almuerzo ya existe en el catálogo.';
+    return;
+  }
   const product = { name: $('#lunch-product-name').value.trim(), special, price: special ? 25 : 20, icon: $('#lunch-product-emoji').value, active: true, createdAt: serverTimestamp() };
   try {
-    await addDoc(collection(db, 'lunchProducts'), product);
-    lunchProducts.push(product);
+    const reference = await addDoc(collection(db, 'lunchProducts'), product);
+    lunchProducts.push({ ...product, id: reference.id });
     renderLunchCatalog();
     form.reset();
     $('#lunch-product-message').textContent = 'El almuerzo fue agregado al catálogo.';
@@ -193,10 +197,14 @@ $('#lunch-form')?.addEventListener('submit', async (event) => {
 $('#breakfast-product-form')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const form = event.currentTarget;
+  if (products.some((item) => item.name.toLowerCase() === $('#breakfast-product-name').value.trim().toLowerCase())) {
+    $('#breakfast-product-message').textContent = 'Ese producto ya existe en el catálogo.';
+    return;
+  }
   const product = { name: $('#breakfast-product-name').value.trim(), category: $('#breakfast-product-category').value, active: true, createdAt: serverTimestamp() };
   try {
-    await addDoc(collection(db, 'breakfastProducts'), product);
-    products.push(product);
+    const reference = await addDoc(collection(db, 'breakfastProducts'), product);
+    products.push({ ...product, id: reference.id });
     renderChecklist();
     form.reset();
     $('#breakfast-product-message').textContent = 'El producto fue agregado al catálogo.';
@@ -234,3 +242,24 @@ $('#communications-list')?.addEventListener('click', async (event) => {
   }
 });
 
+$('#breakfast-form')?.addEventListener('click', async (event) => {
+  const button = event.target.closest('.catalog-delete');
+  if (!button) return;
+  if (!confirm('¿Desea eliminar este producto del catálogo?')) return;
+  try {
+    await deleteDoc(doc(db, 'breakfastProducts', button.dataset.id));
+    products = products.filter((item) => item.id !== button.dataset.id);
+    renderChecklist([...$('#breakfast-form input:checked')].map((input) => input.value));
+  } catch (error) { $('#breakfast-product-message').textContent = firebaseMessage(error, 'No fue posible eliminar el producto'); }
+});
+
+$('#lunch-products-list')?.addEventListener('click', async (event) => {
+  const button = event.target.closest('.catalog-delete');
+  if (!button) return;
+  if (!confirm('¿Desea eliminar este almuerzo del catálogo?')) return;
+  try {
+    await deleteDoc(doc(db, 'lunchProducts', button.dataset.id));
+    lunchProducts = lunchProducts.filter((item) => item.id !== button.dataset.id);
+    renderLunchCatalog();
+  } catch (error) { $('#lunch-product-message').textContent = firebaseMessage(error, 'No fue posible eliminar el almuerzo'); }
+});
