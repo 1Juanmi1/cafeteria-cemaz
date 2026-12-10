@@ -58,6 +58,7 @@ function renderLunchCatalog(selectedNames = []) {
   if (selectedNames[0]) $('#lunch-one').value = selectedNames[0];
   if (selectedNames[1]) $('#lunch-two').value = selectedNames[1];
   const list = $('#lunch-products-list');
+  queueMicrotask(() => { if (list) list.insertAdjacentHTML('beforeend', lunchProducts.filter((lunch) => lunch.id).map((lunch) => `<button class="catalog-delete" data-kind="lunch" data-id="${lunch.id}" type="button">Eliminar ${lunch.name}</button>`).join('')); });
   if (list) list.innerHTML = lunchProducts.map((lunch) => `<span class="catalog-chip">${lunch.icon || '🍽️'} ${lunch.name}${lunch.special ? ' · Q25' : ' · Q20'}</span>`).join('');
 }
 
@@ -134,6 +135,26 @@ async function loadCommunications() {
   }
 }
 
+async function loadSurvey() {
+  try {
+    const snapshot = await getDocs(query(collection(db, 'surveys'), orderBy('updatedAt', 'desc')));
+    const survey = snapshot.docs[0]?.data();
+    if (!survey) return;
+    $('#survey-question').value = survey.question || '';
+    ['one', 'two', 'three'].forEach((key, index) => { $(`#survey-option-${key}`).value = survey.options?.[index] || ''; });
+  } catch (error) { console.warn('No se pudo cargar la encuesta', error); }
+}
+
+async function loadVisibility() {
+  try {
+    const snapshot = await getDocs(query(collection(db, 'siteSettings'), orderBy('updatedAt', 'desc')));
+    const settings = snapshot.docs[0]?.data();
+    if (!settings) return;
+    $('#survey-visibility').value = settings.surveyActive === false ? 'soon' : 'active';
+    $('#prize-visibility').value = settings.prizeActive === false ? 'soon' : 'active';
+  } catch (error) { console.warn('No se pudo cargar la visibilidad', error); }
+}
+
 onAuthStateChanged(auth, async (user) => {
   if (!user) { showLogin(); return; }
   if (user.uid !== ADMIN_UID) {
@@ -147,6 +168,8 @@ onAuthStateChanged(auth, async (user) => {
   await loadCurrentData();
   await loadOpinions();
   await loadCommunications();
+  await loadSurvey();
+  await loadVisibility();
 });
 
 $('#login-form')?.addEventListener('submit', async (event) => {
@@ -240,6 +263,28 @@ $('#communications-list')?.addEventListener('click', async (event) => {
   } catch (error) {
     $('#notice-message').textContent = firebaseMessage(error, 'No fue posible eliminar el comunicado');
   }
+});
+
+$('#survey-admin-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const options = [$('#survey-option-one').value.trim(), $('#survey-option-two').value.trim(), $('#survey-option-three').value.trim()];
+  try {
+    await setDoc(doc(db, 'surveys', 'current'), { question: $('#survey-question').value.trim(), options, active: true, updatedAt: serverTimestamp(), updatedBy: auth.currentUser.uid });
+    $('#survey-admin-message').textContent = 'La encuesta fue publicada.';
+  } catch (error) { $('#survey-admin-message').textContent = firebaseMessage(error, 'No fue posible publicar la encuesta'); }
+});
+
+$('#visibility-form')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    await setDoc(doc(db, 'siteSettings', 'current'), {
+      surveyActive: $('#survey-visibility').value === 'active',
+      prizeActive: $('#prize-visibility').value === 'active',
+      updatedAt: serverTimestamp(),
+      updatedBy: auth.currentUser.uid
+    });
+    $('#visibility-message').textContent = 'La visibilidad pública fue actualizada.';
+  } catch (error) { $('#visibility-message').textContent = firebaseMessage(error, 'No fue posible actualizar la visibilidad'); }
 });
 
 $('#breakfast-form')?.addEventListener('click', async (event) => {

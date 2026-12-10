@@ -85,6 +85,30 @@
             <div id="communications-list" class="communications-list"></div>
           </section>
 
+          <section class="admin-card">
+            <div class="admin-card-heading"><div><p class="eyebrow">ParticipaciÃ³n</p><h2>Encuesta semanal</h2></div><span>PÃºblica</span></div>
+            <form id="survey-admin-form" class="admin-form">
+              <label for="survey-question">Pregunta</label><input id="survey-question" required placeholder="Pregunta de la encuesta" />
+              <label for="survey-option-one">OpciÃ³n 1</label><input id="survey-option-one" required />
+              <label for="survey-option-two">OpciÃ³n 2</label><input id="survey-option-two" required />
+              <label for="survey-option-three">OpciÃ³n 3</label><input id="survey-option-three" required />
+              <button class="button button-primary" type="submit">Publicar encuesta</button>
+              <p class="form-message" id="survey-admin-message" role="status"></p>
+            </form>
+          </section>
+
+          <section class="admin-card">
+            <div class="admin-card-heading"><div><p class="eyebrow">Visibilidad pÃºblica</p><h2>Actividades</h2></div><span>Control general</span></div>
+            <form id="visibility-form" class="admin-form">
+              <label for="survey-visibility">Encuesta semanal</label>
+              <select id="survey-visibility"><option value="active">Activa</option><option value="soon">PrÃ³ximamente</option></select>
+              <label for="prize-visibility">ParticipaciÃ³n por premio</label>
+              <select id="prize-visibility"><option value="active">Activa</option><option value="soon">PrÃ³ximamente</option></select>
+              <button class="button button-primary" type="submit">Guardar visibilidad</button>
+              <p class="form-message" id="visibility-message" role="status"></p>
+            </form>
+          </section>
+
           <section class="admin-card private-card">
             <div class="admin-card-heading"><div><p class="eyebrow">Confidencial</p><h2>Opiniones privadas</h2></div><span>Solo administradores</span></div>
             <div id="opinions-list" class="opinions-list"><p class="private-empty">Cargando opiniones privadas...</p></div>
@@ -92,7 +116,7 @@
         </div>
       </section>
     </main>
-    <script type="module" src="src/admin.js?v=20261209-4"></script>
+    <script type="module" src="src/admin.js?v=20261210-1"></script>
   </body>
 </html>
 

@@ -13,6 +13,7 @@ const FALLBACK_PRODUCTS = [
   { name: 'Porción de plátano', category: 'Otras opciones' }, { name: 'Atol de haba', category: 'Otras opciones' }, { name: 'Corazón de trigo', category: 'Otras opciones' },
   { name: 'Incaparina', category: 'Otras opciones' }, { name: 'Arroz en leche', category: 'Otras opciones' }, { name: 'Arroz en chocolate', category: 'Otras opciones' }
 ];
+let activeSurvey = null;
 
 async function readPublicDoc(collectionName) {
   try {
@@ -55,6 +56,35 @@ function renderCommunications(items) {
   grid.innerHTML = items.slice(0, 3).map((item, index) => `<article class="update-card ${index % 2 ? 'green-card' : 'warm-card'}"><span class="update-icon">${index % 2 ? '✦' : '📣'}</span><small>Comunicado de la cafetería</small><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.content)}</p><a href="#opinion">Enviar sugerencia →</a></article>`).join('');
 }
 
+function renderSurvey(survey) {
+  if (!survey?.question || !Array.isArray(survey.options)) return;
+  activeSurvey = survey;
+  const panel = $('#encuestas');
+  const heading = panel?.querySelector('h2');
+  const description = panel?.querySelector('.survey-panel > p');
+  const form = $('#survey-form');
+  if (heading) heading.textContent = survey.question;
+  if (description) description.textContent = 'Seleccione una opción para registrar su preferencia. La opción más votada será tomada en cuenta para la planificación del menú.';
+  if (form) form.innerHTML = `${survey.options.map((option) => `<label><input type="radio" name="dish" value="${escapeHtml(option)}" /> <span>${escapeHtml(option)}</span><b>♡</b></label>`).join('')}<button class="button button-dark" type="submit">Enviar mi voto <span>→</span></button><p class="form-message" id="survey-message" role="status"></p>`;
+}
+
+function renderVisibility(settings) {
+  const surveyPanel = $('#encuestas');
+  const surveyForm = $('#survey-form');
+  if (settings?.surveyActive === false) {
+    if (surveyPanel?.querySelector('h2')) surveyPanel.querySelector('h2').textContent = 'Encuesta próximamente';
+    if (surveyPanel?.querySelector('.survey-panel > p')) surveyPanel.querySelector('.survey-panel > p').textContent = 'La próxima encuesta estará disponible próximamente.';
+    if (surveyForm) { surveyForm.innerHTML = '<p class="form-message">Próximamente</p>'; surveyForm.hidden = false; }
+  }
+  const prizePanel = $('#codigo');
+  const prizeForm = $('#code-form');
+  if (settings?.prizeActive === false) {
+    if (prizePanel?.querySelector('h2')) prizePanel.querySelector('h2').textContent = 'Participación próximamente';
+    if (prizePanel?.querySelector('p')) prizePanel.querySelector('p').textContent = 'La próxima actividad con premio estará disponible próximamente.';
+    if (prizeForm) prizeForm.hidden = true;
+  }
+}
+
 function renderLunches(menu = FALLBACK_LUNCHES) {
   const grid = $('.lunch-grid');
   const normalized = menu.slice(0, 2).map(normalizeLunch);
@@ -93,9 +123,13 @@ async function loadPublicContent() {
   const breakfast = await readPublicDoc('dailyBreakfast');
   const products = await readBreakfastProducts();
   const communications = await readCommunications();
+  const survey = await readPublicDoc('surveys');
+  const settings = await readPublicDoc('siteSettings');
   renderLunches(lunches?.lunches || FALLBACK_LUNCHES);
   renderBreakfast(products, breakfast?.selectedNames);
   renderCommunications(communications);
+  renderSurvey(survey);
+  renderVisibility(settings);
 }
 
 loadPublicContent();
@@ -114,7 +148,7 @@ $('#survey-form')?.addEventListener('submit', async (event) => {
   const message = $('#survey-message');
   if (!selected) { message.textContent = 'Seleccione una opción para registrar su voto.'; message.style.color = '#b5543e'; return; }
   try {
-    await addDoc(collection(db, 'votes'), { option: selected.value, createdAt: serverTimestamp() });
+    await addDoc(collection(db, 'votes'), { option: selected.value, surveyId: activeSurvey ? 'current' : null, createdAt: serverTimestamp() });
     message.textContent = `Su voto por ${selected.value} ha sido registrado.`;
     message.style.color = '#587250';
   } catch { message.textContent = 'No fue posible registrar el voto. Inténtelo nuevamente.'; message.style.color = '#b5543e'; }
