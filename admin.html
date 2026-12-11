@@ -31,6 +31,7 @@
           <div><p class="eyebrow">Panel de gestión</p><h1>Administración de la cafetería</h1><p>Actualice la información que aparecerá en el sitio público.</p></div>
           <button class="button button-light" id="logout-button" type="button">Cerrar sesión</button>
         </div>
+        <p class="form-message" id="logout-message" role="status"></p>
         <div class="admin-grid">
           <section class="admin-card">
             <div class="admin-card-heading"><div><p class="eyebrow">Catálogo editable</p><h2>Almuerzos</h2></div><span>Guardar opciones</span></div>
@@ -69,9 +70,11 @@
 
           <section class="admin-card">
             <div class="admin-card-heading"><div><p class="eyebrow">Selección del día</p><h2>Desayunos disponibles</h2></div><span>Checklist</span></div>
-            <form id="breakfast-form" class="admin-form checklist"></form>
+            <form id="breakfast-form" class="admin-form checklist">
+              <div id="breakfast-options"></div>
+              <button class="button button-primary" id="publish-breakfast" type="submit">Publicar desayunos seleccionados</button>
+            </form>
             <p class="form-message" id="breakfast-published-at" role="status"></p>
-            <button class="button button-primary" id="publish-breakfast" type="button">Publicar desayunos seleccionados</button>
             <p class="form-message" id="breakfast-message" role="status"></p>
           </section>
 
