@@ -28,6 +28,7 @@
     </header>
 
     <main>
+      <p class="form-message" id="public-data-message" role="status" aria-live="polite"></p>
       <section class="hero section-shell">
         <div class="hero-copy">
           <p class="eyebrow">Información y participación</p>
@@ -70,13 +71,13 @@
         <div class="survey-panel panel">
           <div class="panel-top"><span class="icon-bubble">✦</span><span class="eyebrow">Encuesta para la próxima semana</span></div>
           <h2>Vote por el próximo almuerzo</h2>
-          <p>Seleccione el almuerzo que le gustaría encontrar la próxima semana. La opción más votada será tomada en cuenta para la planificación del menú.</p>
+          <p>Vote por su opción preferida. Si hay una actividad de premios abierta, recibirá un código al confirmar su voto.</p>
           <form id="survey-form" class="survey-options">
             <label><input type="radio" name="dish" value="Pepián de pollo" /> <span>Pepián de pollo</span><b>♡</b></label>
             <label><input type="radio" name="dish" value="Tostadas de carne" /> <span>Tostadas de carne</span><b>♡</b></label>
             <label><input type="radio" name="dish" value="Lasagna casera" /> <span>Lasagna casera</span><b>♡</b></label>
             <button class="button button-dark" type="submit">Enviar mi voto <span>→</span></button>
-            <p class="form-message" id="survey-message" role="status"></p>
+            <div class="form-message" id="survey-message" role="status"></div>
           </form>
         </div>
         <aside class="prize-panel panel" id="codigo">
