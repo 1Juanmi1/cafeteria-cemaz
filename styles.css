@@ -36,3 +36,13 @@ body::before {
 .communication-item p { margin: 0.3rem 0 0.6rem; font-size: 0.82rem; color: var(--muted); }
 .communication-item .button { font-size: 0.72rem; padding: 0.45rem 0.7rem; }
 .catalog-delete { margin-left: 0.4rem; border: 0; background: transparent; color: #a33932; cursor: pointer; font-weight: 700; }
+.survey-confirmation { display: grid; gap: 0.45rem; margin-top: 0.6rem; padding: 0.9rem; border: 1px solid rgba(86, 63, 49, 0.16); border-radius: 14px; background: rgba(255, 255, 255, 0.55); }
+.survey-confirmation strong { color: var(--coffee); font-size: 0.76rem; }
+.survey-confirmation code { width: max-content; padding: 0.4rem 0.65rem; border-radius: 8px; background: var(--coffee); color: #fff; font-size: 1.05rem; letter-spacing: 0.08em; }
+.survey-confirmation p { margin: 0; color: var(--muted); font-size: 0.75rem; font-weight: 400; }
+.survey-options button:disabled { cursor: wait; opacity: 0.65; }
+.prize-round-entry-list { max-height: 12rem; overflow-y: auto; padding: 0.25rem; }
+.prize-winner-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.6rem; margin: 0.75rem 0; }
+.prize-winner-form label { margin: 0; }
+.prize-winner-form input { width: 100%; margin-top: 0.3rem; }
+.prize-winner-form .button { margin: 0; white-space: nowrap; }
