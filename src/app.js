@@ -1,5 +1,13 @@
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+export function formatFirebaseError(error) {
+  const code = typeof error?.code === 'string' ? error.code : '';
+  const message = typeof error?.message === 'string' && error.message.trim()
+    ? error.message
+    : error == null ? 'Error desconocido' : String(error);
+  return code ? `Firebase [${code}]: ${message}` : message;
+}
+
 export function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character]));
 }
@@ -13,23 +21,6 @@ function secureRandomUnit() {
   return value[0] / 0x100000000;
 }
 
-function secureRandomIndex(maxExclusive) {
-  if (!globalThis.crypto?.getRandomValues) {
-    throw new Error('El navegador no ofrece un generador seguro para el sorteo.');
-  }
-  if (maxExclusive > 0x100000000) {
-    throw new Error('Hay demasiadas participaciones para realizar el sorteo.');
-  }
-
-  const range = 0x100000000;
-  const limit = Math.floor(range / maxExclusive) * maxExclusive;
-  const value = new Uint32Array(1);
-  do {
-    globalThis.crypto.getRandomValues(value);
-  } while (value[0] >= limit);
-  return value[0] % maxExclusive;
-}
-
 export function createParticipationCode(random = secureRandomUnit) {
   const part = () => Array.from({ length: 6 }, () => {
     const index = Math.floor(random() * CODE_ALPHABET.length);
@@ -39,19 +30,51 @@ export function createParticipationCode(random = secureRandomUnit) {
   return `CAF-${part()}-${part()}`;
 }
 
-export function choosePrizeWinner(entries, randomIndex = secureRandomIndex) {
-  if (!entries.length) return null;
-  const index = randomIndex(entries.length);
-  if (!Number.isInteger(index) || index < 0 || index >= entries.length) {
-    throw new RangeError('El índice aleatorio no corresponde a una participación.');
+function getTimestampParts(value) {
+  if (Number.isFinite(value?.seconds)) {
+    return [value.seconds, Number.isFinite(value.nanoseconds) ? value.nanoseconds : 0];
   }
-  return entries[index];
+  const milliseconds = value instanceof Date
+    ? value.getTime()
+    : typeof value?.toMillis === 'function' ? value.toMillis() : NaN;
+  if (!Number.isFinite(milliseconds)) return [0, 0];
+  const seconds = Math.floor(milliseconds / 1000);
+  return [seconds, (milliseconds - seconds * 1000) * 1_000_000];
+}
+
+export function sortPrizeEntries(entries) {
+  return [...entries].sort((first, second) => {
+    const [firstSeconds, firstNanoseconds] = getTimestampParts(first.createdAt);
+    const [secondSeconds, secondNanoseconds] = getTimestampParts(second.createdAt);
+    return firstSeconds - secondSeconds
+      || firstNanoseconds - secondNanoseconds
+      || (first.code < second.code ? -1 : first.code > second.code ? 1 : 0);
+  });
+}
+
+export function getOpenPrizeRoundId(settings, roundId, round) {
+  return typeof roundId === 'string'
+    && roundId
+    && settings?.activeRoundId === roundId
+    && round?.status === 'open'
+    ? roundId
+    : null;
+}
+
+export function getPrizeEntryAtPosition(entries, position) {
+  if (!entries.length) {
+    throw new Error('No hay participaciones para seleccionar un ganador.');
+  }
+  if (!Number.isInteger(position) || position < 1 || position > entries.length) {
+    throw new RangeError(`Elija un número entero entre 1 y ${entries.length}.`);
+  }
+  return entries[position - 1];
 }
 
 export function getPrizeRoundActions({ round, activeRoundId = null } = {}) {
   if (!round) return [];
   if (round.status === 'open' && activeRoundId === round.id) return ['close'];
-  if (round.status === 'closed') return ['draw'];
+  if (round.status === 'closed') return ['select-winner'];
   if (round.status === 'drawn' && round.winnerClaimed !== true) return ['claim'];
   return [];
 }
